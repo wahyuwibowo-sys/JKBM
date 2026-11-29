@@ -401,18 +401,19 @@ export default function App() {
                   NIP {formatNip(currentUser.nip)}
                 </div>
               </div>
-
-              {handleLogout && (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors cursor-pointer"
-                  title="Keluar dari akun saat ini"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              )}
             </div>
+
+            {handleLogout && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/90 text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs"
+                title="Keluar dari akun saat ini"
+              >
+                <LogOut className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <span>Keluar</span>
+              </button>
+            )}
           </div>
         </header>
 

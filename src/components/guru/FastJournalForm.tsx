@@ -53,6 +53,7 @@ import {
   MessageSquare,
   FolderKanban,
   ClipboardCheck,
+  Clock,
 } from 'lucide-react';
 
 interface FastJournalFormProps {
@@ -202,7 +203,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
       const linked = jadwalList.find((j) => j.id === editingJurnal.jadwal_id);
       if (linked?.jam_ke) return parseJamKeSelection(linked.jam_ke);
     }
-    if (!editingJurnal && startingJadwal?.jam_ke) {
+    if (!editingJurnal && initialJadwalId && startingJadwal?.jam_ke) {
       return parseJamKeSelection(startingJadwal.jam_ke);
     }
     return [];
@@ -1105,35 +1106,36 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
             </div>
 
             {/* Alokasi Waktu (Klik Jam ke 1..10) */}
-            <div className="pt-4 border-t border-slate-100 space-y-2.5">
+            <div className="pt-4 border-t border-slate-100 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-sm sm:text-xs font-bold sm:font-semibold text-slate-900 sm:text-slate-800">
-                  Alokasi Waktu (Jam Ke)
+                <label className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold sm:font-semibold text-slate-900 sm:text-slate-800">
+                  <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>Alokasi Waktu (Jam Ke)</span>
                 </label>
                 <div className="flex items-center gap-2">
                   {alokasiWaktuLabel ? (
                     <>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold tabular-nums">
                         <span>{alokasiWaktuLabel}</span>
-                        <span className="text-blue-600 font-semibold">({selectedJamKe.length} JP)</span>
+                        <span className="text-blue-600 font-semibold">· {selectedJamKe.length} JP</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedJamKe([])}
-                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                       >
                         Reset
                       </button>
                     </>
                   ) : (
-                    <span className="text-xs text-slate-500">
-                      Klik jam ke 1–10 sesuai jadwal mengajar
+                    <span className="text-xs text-slate-400">
+                      Belum dipilih · klik jam ke 1–10
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
+              <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100/80 border border-slate-200/80 max-w-full">
                 {JAM_KE_OPTIONS.map((jam) => {
                   const isSelected = selectedJamKe.includes(jam);
                   return (
@@ -1143,13 +1145,13 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       onClick={() => toggleJamKe(jam)}
                       aria-pressed={isSelected}
                       title={`Jam ke-${jam}`}
-                      className={`min-h-[44px] sm:min-h-[38px] rounded-xl border text-sm sm:text-xs font-bold tabular-nums transition-colors cursor-pointer flex flex-col items-center justify-center ${
+                      className={`w-10 h-10 sm:w-9 sm:h-9 rounded-xl border text-sm sm:text-xs font-bold tabular-nums transition-all duration-150 cursor-pointer flex items-center justify-center ${
                         isSelected
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300 sm:border-slate-200'
+                          ? 'bg-gradient-to-b from-blue-600 to-blue-700 text-white border-blue-600 shadow-sm shadow-blue-600/25 ring-2 ring-blue-500/20'
+                          : 'bg-white hover:bg-blue-50/70 hover:text-blue-700 hover:border-blue-300 text-slate-700 border-slate-200/90 shadow-2xs'
                       }`}
                     >
-                      <span>{jam}</span>
+                      {jam}
                     </button>
                   );
                 })}

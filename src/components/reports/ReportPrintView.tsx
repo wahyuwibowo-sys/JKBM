@@ -1071,18 +1071,15 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">NIP</td>
                         <td className="p-2 print:py-1 print:px-2.5 font-mono text-slate-800 font-semibold">{formatNip(jurnal.guru_nip)}</td>
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">Tanggal</td>
-                        <td className="p-2 print:py-1 print:px-2.5 font-mono">
-                          <div>{formatTanggalDMY(jurnal.tanggal)}</div>
-                          {alokasiLabel && (
-                            <div className="text-[10px] print:text-[8.5px] text-slate-600 font-semibold mt-0.5">
-                              {alokasiLabel}
-                            </div>
-                          )}
-                        </td>
+                        <td className="p-2 print:py-1 print:px-2.5 font-mono">{formatTanggalDMY(jurnal.tanggal)}</td>
                       </tr>
                       <tr className="border-b border-slate-200">
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">Mata Pelajaran</td>
-                        <td colSpan={3} className="p-2 print:py-1 print:px-2.5 font-medium text-slate-800">{jurnal.mapel}</td>
+                        <td className="p-2 print:py-1 print:px-2.5 font-medium text-slate-800">{jurnal.mapel}</td>
+                        <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">Jam ke</td>
+                        <td className="p-2 print:py-1 print:px-2.5 font-mono font-semibold text-slate-800">
+                          {alokasiLabel ? alokasiLabel.replace(/^Jam ke\s+/i, '') : '-'}
+                        </td>
                       </tr>
                       <tr className="border-b border-slate-200">
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">Materi Pokok</td>

@@ -573,6 +573,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={() => {
                       setUserMenuOpen(false);
+                      if (onCloseMobile) onCloseMobile();
                       onLogout();
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-900/40 text-rose-300 text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors mt-2"
