@@ -964,6 +964,7 @@ export class StorageService {
       No: index + 1,
       'ID Jurnal': j.id,
       Tanggal: j.tanggal,
+      'Alokasi Waktu': j.alokasi_waktu || '-',
       Guru: j.guru_nama,
       NIP: j.guru_nip,
       Kelas: j.kelas,

@@ -84,6 +84,11 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
             <span className="font-semibold text-slate-900 mt-0.5 block tabular-nums">
               {formatTanggalDMY(journal.tanggal)}
             </span>
+            {journal.alokasi_waktu && (
+              <span className="text-[11px] font-semibold text-blue-700 mt-0.5 block tabular-nums">
+                {journal.alokasi_waktu}
+              </span>
+            )}
           </div>
           <div>
             <span className="text-slate-500 block">Kelas</span>

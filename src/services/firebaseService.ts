@@ -301,6 +301,9 @@ export function sanitizeJurnalForFirestore(
     _syncedAt: new Date().toISOString(),
   };
 
+  if (typeof jurnal.alokasi_waktu === 'string' && jurnal.alokasi_waktu.trim().length > 0) {
+    sanitized.alokasi_waktu = clampString(jurnal.alokasi_waktu.trim(), 64);
+  }
   if (typeof jurnal.jadwal_id === 'string') {
     sanitized.jadwal_id = clampString(jurnal.jadwal_id, 100);
   }

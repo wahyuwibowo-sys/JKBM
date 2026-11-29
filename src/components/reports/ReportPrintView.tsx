@@ -16,6 +16,7 @@ import {
 import { DEFAULT_LOGO_SIDAYU, DEFAULT_LOGO_JATIM } from '../../data/defaultLogos';
 import { formatNip } from '../../utils/nipFormatter';
 import { formatTanggalDMY, getNamaBulan } from '../../utils/dateFormatter';
+import { resolveAlokasiWaktuLabel } from '../../utils/alokasiWaktu';
 import { ResolvedPhotoImg } from '../common/ResolvedPhotoImg';
 
 interface ReportPrintViewProps {
@@ -89,6 +90,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
   const [includePhotosInPrint, setIncludePhotosInPrint] = useState<boolean>(true);
   const [photoSize, setPhotoSize] = useState<'compact' | 'normal' | 'large'>('compact');
   const [paperSize, setPaperSize] = useState<'F4' | 'A4'>('F4');
+  const cachedJadwalList = React.useMemo(() => StorageService.getJadwalList(), []);
 
   // Filter application - Strictly isolate journals for teachers
   const filteredJournals = journals.filter((j) => {
@@ -603,10 +605,19 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {filteredJournals.map((j, idx) => (
+                  {filteredJournals.map((j, idx) => {
+                    const alokasiLabel = resolveAlokasiWaktuLabel(j.alokasi_waktu, j.jadwal_id, cachedJadwalList);
+                    return (
                     <tr key={j.id} className="hover:bg-slate-50/50">
                       <td className="p-2 border-r border-slate-200 text-center font-mono">{idx + 1}</td>
-                      <td className="p-2 border-r border-slate-200 font-mono text-[11px]">{formatTanggalDMY(j.tanggal)}</td>
+                      <td className="p-2 border-r border-slate-200 font-mono text-[11px]">
+                        <div>{formatTanggalDMY(j.tanggal)}</div>
+                        {alokasiLabel && (
+                          <div className="text-[10px] text-slate-600 font-semibold mt-0.5">
+                            {alokasiLabel}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-2 border-r border-slate-200 font-bold text-blue-900">{j.kelas}</td>
                       <td className="p-2 border-r border-slate-200">
                         <div className="font-bold text-slate-900">{j.materi}</div>
@@ -661,7 +672,8 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                         </span>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -968,7 +980,9 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
       {/* ===================================================================== */}
       {printLayoutMode === 'per-pertemuan' && (
         <div className="space-y-8 max-w-5xl mx-auto">
-          {singleModeJournals.map((jurnal, idx) => (
+          {singleModeJournals.map((jurnal, idx) => {
+            const alokasiLabel = resolveAlokasiWaktuLabel(jurnal.alokasi_waktu, jurnal.jadwal_id, cachedJadwalList);
+            return (
             <div
               key={`${jurnal.id}-${idx}`}
               className={`bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-lg print:p-0 print:border-none print:shadow-none print:rounded-none print:max-w-none print-one-page print:break-inside-avoid print:overflow-hidden flex flex-col justify-between ${
@@ -1057,7 +1071,14 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">NIP</td>
                         <td className="p-2 print:py-1 print:px-2.5 font-mono text-slate-800 font-semibold">{formatNip(jurnal.guru_nip)}</td>
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">Tanggal</td>
-                        <td className="p-2 print:py-1 print:px-2.5 font-mono">{formatTanggalDMY(jurnal.tanggal)}</td>
+                        <td className="p-2 print:py-1 print:px-2.5 font-mono">
+                          <div>{formatTanggalDMY(jurnal.tanggal)}</div>
+                          {alokasiLabel && (
+                            <div className="text-[10px] print:text-[8.5px] text-slate-600 font-semibold mt-0.5">
+                              {alokasiLabel}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                       <tr className="border-b border-slate-200">
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">Mata Pelajaran</td>
@@ -1334,7 +1355,8 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

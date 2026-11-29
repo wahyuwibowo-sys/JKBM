@@ -21,6 +21,11 @@ import {
 import { generateRefleksiNarrative } from '../../utils/narrativeGenerator';
 import { compressImageToResult } from '../../utils/imageCompressor';
 import { groupCptpByElemen, resolveCanonicalElemen } from '../../utils/cptpGrouping';
+import {
+  JAM_KE_OPTIONS,
+  parseJamKeSelection,
+  formatAlokasiWaktu,
+} from '../../utils/alokasiWaktu';
 import { ResolvedPhotoImg } from '../common/ResolvedPhotoImg';
 import {
   Sparkles,
@@ -189,6 +194,19 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
     editingJurnal?.id || StorageService.generateUniqueJurnalId(currentUser.kode_guru ?? currentUser.nip)
   );
   const [tanggal, setTanggal] = useState<string>(editingJurnal?.tanggal || todayStr);
+  const [selectedJamKe, setSelectedJamKe] = useState<number[]>(() => {
+    if (editingJurnal?.alokasi_waktu) {
+      return parseJamKeSelection(editingJurnal.alokasi_waktu);
+    }
+    if (editingJurnal?.jadwal_id) {
+      const linked = jadwalList.find((j) => j.id === editingJurnal.jadwal_id);
+      if (linked?.jam_ke) return parseJamKeSelection(linked.jam_ke);
+    }
+    if (!editingJurnal && startingJadwal?.jam_ke) {
+      return parseJamKeSelection(startingJadwal.jam_ke);
+    }
+    return [];
+  });
   const [kelas, setKelas] = useState<string>(
     editingJurnal?.kelas || startingJadwal?.kelas || kelasList[0]?.nama || 'XI TKJ 1'
   );
@@ -293,6 +311,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
       const target = jadwalList.find((j) => j.id === initialJadwalId);
       if (target) {
         setSelectedJadwalId(target.id);
+        setSelectedJamKe(parseJamKeSelection(target.jam_ke));
         setKelas(target.kelas);
         setMapel(target.mapel_nama);
         setMateri(target.materi_pokok);
@@ -345,6 +364,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
   const applyFromLastJournal = () => {
     if (!lastJournal) return;
     setSelectedTemplateId('last');
+    setSelectedJamKe(parseJamKeSelection(lastJournal.alokasi_waktu));
     setKelas(lastJournal.kelas);
     setMapel(lastJournal.mapel);
     setMateri(lastJournal.materi);
@@ -438,6 +458,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
     setSelectedJadwalId(jadwalId);
     const target = jadwalList.find((j) => j.id === jadwalId);
     if (target) {
+      setSelectedJamKe(parseJamKeSelection(target.jam_ke));
       setKelas(target.kelas);
       setMapel(target.mapel_nama);
       setMateri(target.materi_pokok);
@@ -453,6 +474,16 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
       setAlpa(0);
       setErrorMessage(null);
     }
+  };
+
+  const alokasiWaktuLabel = useMemo(() => formatAlokasiWaktu(selectedJamKe), [selectedJamKe]);
+
+  const toggleJamKe = (jam: number) => {
+    setSelectedJamKe((prev) =>
+      prev.includes(jam)
+        ? prev.filter((item) => item !== jam)
+        : [...prev, jam].sort((a, b) => a - b)
+    );
   };
 
   const handleSetAllPresent = () => {
@@ -719,6 +750,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
         id: jurnalId,
         timestamp: new Date().toISOString(),
         tanggal,
+        ...(alokasiWaktuLabel ? { alokasi_waktu: alokasiWaktuLabel } : {}),
         jadwal_id: selectedJadwalId,
         guru_nip: currentUser.nip,
         guru_nama: `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
@@ -1072,6 +1104,58 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
               </div>
             </div>
 
+            {/* Alokasi Waktu (Klik Jam ke 1..10) */}
+            <div className="pt-4 border-t border-slate-100 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-sm sm:text-xs font-bold sm:font-semibold text-slate-900 sm:text-slate-800">
+                  Alokasi Waktu (Jam Ke)
+                </label>
+                <div className="flex items-center gap-2">
+                  {alokasiWaktuLabel ? (
+                    <>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold tabular-nums">
+                        <span>{alokasiWaktuLabel}</span>
+                        <span className="text-blue-600 font-semibold">({selectedJamKe.length} JP)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedJamKe([])}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-500">
+                      Klik jam ke 1–10 sesuai jadwal mengajar
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
+                {JAM_KE_OPTIONS.map((jam) => {
+                  const isSelected = selectedJamKe.includes(jam);
+                  return (
+                    <button
+                      key={jam}
+                      type="button"
+                      onClick={() => toggleJamKe(jam)}
+                      aria-pressed={isSelected}
+                      title={`Jam ke-${jam}`}
+                      className={`min-h-[44px] sm:min-h-[38px] rounded-xl border text-sm sm:text-xs font-bold tabular-nums transition-colors cursor-pointer flex flex-col items-center justify-center ${
+                        isSelected
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300 sm:border-slate-200'
+                      }`}
+                    >
+                      <span>{jam}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Materi Pokok */}
             <div ref={materiSectionRef} className="pt-4 border-t border-slate-100 space-y-3 sm:space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2">
@@ -1248,6 +1332,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
           <div className="p-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3 rounded-b-2xl">
             <div className="text-xs text-slate-500 truncate">
               {kelas} · {mapel || 'Pilih Mapel'}
+              {alokasiWaktuLabel ? ` · ${alokasiWaktuLabel}` : ''}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {onCancel && (
@@ -1521,6 +1606,12 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
               <span className="font-semibold text-slate-900">{kelas}</span>
               <span aria-hidden="true">·</span>
               <span>{mapel}</span>
+              {alokasiWaktuLabel && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-semibold text-blue-700 tabular-nums">{alokasiWaktuLabel}</span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span className="truncate max-w-xs">{materi}</span>
               <span aria-hidden="true">·</span>

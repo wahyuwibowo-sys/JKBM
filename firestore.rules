@@ -71,7 +71,7 @@ service cloud.firestore {
           'deep_learning', 'refleksi', 'dokumentasi', 'status', 'qr_token'
         ])
         && data.keys().hasOnly([
-          'id', 'timestamp', 'tanggal', 'jadwal_id', 'guru_nip', 'guru_nama',
+          'id', 'timestamp', 'tanggal', 'alokasi_waktu', 'jadwal_id', 'guru_nip', 'guru_nama',
           'mapel', 'kelas', 'materi', 'cp', 'tp', 'atp', 'kehadiran', 'aktivitas',
           'deep_learning', 'refleksi', 'dokumentasi', 'status', 'catatan_supervisi',
           'supervisi_deep_learning', 'tanggal_validasi', 'validator_nama',
@@ -80,6 +80,7 @@ service cloud.firestore {
         && isValidId(data.id)
         && isValidString(data.timestamp, 1, 64)
         && data.tanggal is string && data.tanggal.size() == 10 && data.tanggal.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isValidOptionalString(data, 'alokasi_waktu', 64)
         && isValidOptionalString(data, 'jadwal_id', 100)
         && isValidString(data.guru_nip, 1, 32)
         && isValidString(data.guru_nama, 1, 200)
@@ -183,7 +184,7 @@ service cloud.firestore {
         && (incoming().guru_nip == existing().guru_nip || existing().guru_nip.matches('.*[^0-9\\-].*'))
         && isValidJurnal(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'timestamp', 'tanggal', 'jadwal_id', 'guru_nip', 'guru_nama', 'mapel', 'kelas',
+          'timestamp', 'tanggal', 'alokasi_waktu', 'jadwal_id', 'guru_nip', 'guru_nama', 'mapel', 'kelas',
           'materi', 'cp', 'tp', 'atp', 'kehadiran', 'aktivitas', 'deep_learning',
           'refleksi', 'dokumentasi', 'status', 'catatan_supervisi',
           'supervisi_deep_learning', 'tanggal_validasi', 'validator_nama',

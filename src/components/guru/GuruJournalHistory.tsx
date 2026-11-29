@@ -168,6 +168,14 @@ export const GuruJournalHistory: React.FC<GuruJournalHistoryProps> = ({
                       <span className="font-semibold text-slate-800 tabular-nums">
                         {formatTanggalDMY(j.tanggal)}
                       </span>
+                      {j.alokasi_waktu && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-slate-700 tabular-nums">
+                            {j.alokasi_waktu}
+                          </span>
+                        </>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span className="font-semibold text-blue-700">{j.kelas}</span>
                       <span aria-hidden="true">·</span>

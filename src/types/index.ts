@@ -98,6 +98,7 @@ export interface JurnalPembelajaran {
   id: string; // e.g., "JRN-20261018-001"
   timestamp: string; // ISO string
   tanggal: string; // YYYY-MM-DD
+  alokasi_waktu?: string; // e.g. "Jam ke 1-4"
   jadwal_id?: string;
   guru_nip: string;
   guru_nama: string;
