@@ -88,8 +88,8 @@ export const AdminAppsScriptCode: React.FC<AdminAppsScriptCodeProps> = ({ config
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-bold mb-2 border border-blue-200">
-            <Code2 className="w-4 h-4 text-blue-600" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold mb-2 border border-emerald-200">
+            <Code2 className="w-4 h-4 text-emerald-600" />
             <span>Google Apps Script Deploy Center</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -111,7 +111,7 @@ export const AdminAppsScriptCode: React.FC<AdminAppsScriptCodeProps> = ({ config
               </button>
               <button
                 onClick={handleCopyCode}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
               >
                 {copiedCode ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 <span>{copiedCode ? 'Tersalin!' : 'Salin Code.gs'}</span>
@@ -144,7 +144,7 @@ export const AdminAppsScriptCode: React.FC<AdminAppsScriptCodeProps> = ({ config
           onClick={() => handleTabChange('codegs')}
           className={`pb-3 px-4 text-xs font-bold flex items-center gap-2 border-b-2 transition-all ${
             activeTab === 'codegs'
-              ? 'border-blue-600 text-blue-600'
+              ? 'border-emerald-600 text-emerald-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -167,7 +167,7 @@ export const AdminAppsScriptCode: React.FC<AdminAppsScriptCodeProps> = ({ config
       {/* Instruksi Penerapan Lengkap */}
       <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-md space-y-4 text-xs">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold flex items-center gap-2 text-blue-300">
+          <h3 className="text-sm font-extrabold flex items-center gap-2 text-emerald-300">
             <BookOpen className="w-4 h-4" />
             <span>Cara Memasukkan 2 Berkas Ini ke Google Apps Script:</span>
           </h3>
@@ -204,9 +204,9 @@ export const AdminAppsScriptCode: React.FC<AdminAppsScriptCodeProps> = ({ config
           </div>
         </div>
 
-        <div className="bg-blue-950/60 p-4 rounded-2xl border border-blue-500/30 text-blue-200 text-[11px] space-y-1">
+        <div className="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-500/30 text-emerald-200 text-[11px] space-y-1">
           <div className="font-bold text-white flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-blue-400" />
+            <Sparkles className="w-4 h-4 text-emerald-400" />
             Langkah Terakhir: Publikasikan Sebagai Web App (Deploy)
           </div>
           <p>
@@ -222,19 +222,19 @@ export const AdminAppsScriptCode: React.FC<AdminAppsScriptCodeProps> = ({ config
       {activeTab === 'codegs' ? (
         <div className="bg-slate-950 text-slate-100 rounded-3xl p-5 border border-slate-800 shadow-xl overflow-hidden">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800 text-xs">
-            <span className="font-mono text-blue-400 font-bold flex items-center gap-2">
+            <span className="font-mono text-emerald-400 font-bold flex items-center gap-2">
               <FileCode2 className="w-4 h-4" />
               Code.gs (Backend &amp; Skrip Otomatisasi Database)
             </span>
             <button
               onClick={handleCopyCode}
-              className="text-xs text-blue-400 hover:text-blue-300 font-bold flex items-center gap-1"
+              className="text-xs text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Salin</span>
             </button>
           </div>
-          <pre className="font-mono text-xs overflow-x-auto max-h-[500px] text-blue-300 p-2 leading-relaxed">
+          <pre className="font-mono text-xs overflow-x-auto max-h-[500px] text-emerald-300 p-2 leading-relaxed">
             {codeContent}
           </pre>
         </div>

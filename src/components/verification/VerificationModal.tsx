@@ -141,7 +141,7 @@ export const VerificationModal: React.FC<VerificationModalProps> = ({
             <div className="pt-1 space-y-1">
               <p className="text-slate-800 flex items-baseline gap-1">
                 <span className="font-semibold text-slate-600 min-w-[110px]">Nama Guru :</span>
-                <strong className="text-blue-900 text-xs">{currentGuru}</strong>
+                <strong className="text-emerald-900 text-xs">{currentGuru}</strong>
               </p>
               <p className="text-slate-800 flex items-baseline gap-1">
                 <span className="font-semibold text-slate-600 min-w-[110px]">Kepala Sekolah :</span>

@@ -922,11 +922,11 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                     title={tpl.subtitle}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-50 text-blue-800'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'
                     }`}
                   >
-                    <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-emerald-600' : 'text-slate-400'}`} />
                     <span>{tpl.shortTitle}</span>
                   </button>
                 );
@@ -987,37 +987,37 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                         title={`${j.kelas} · ${j.hari}, ${jamLabel} · ${j.mapel_nama}`}
                         className={`min-h-[44px] w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
                           isActive
-                            ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600/20'
+                            ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600/20'
                             : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/60'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className={`text-sm sm:text-[13px] font-bold tracking-tight ${
-                              isActive ? 'text-blue-900' : 'text-slate-900'
+                              isActive ? 'text-emerald-900' : 'text-slate-900'
                             }`}
                           >
                             {j.kelas}
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${
-                              isActive ? 'text-blue-700' : 'text-slate-500'
+                              isActive ? 'text-emerald-700' : 'text-slate-500'
                             }`}
                           >
                             <span>{j.hari}</span>
-                            {isActive && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                            {isActive && <Check className="w-3.5 h-3.5 text-emerald-600" />}
                           </span>
                         </div>
                         <div
                           className={`text-sm sm:text-xs font-medium leading-snug line-clamp-1 ${
-                            isActive ? 'text-blue-950' : 'text-slate-700'
+                            isActive ? 'text-emerald-950' : 'text-slate-700'
                           }`}
                         >
                           {j.mapel_nama}
                         </div>
                         <div
                           className={`text-xs tabular-nums leading-snug ${
-                            isActive ? 'text-blue-700' : 'text-slate-500'
+                            isActive ? 'text-emerald-700' : 'text-slate-500'
                           }`}
                         >
                           {jamLabel}
@@ -1038,7 +1038,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                     type="date"
                     value={tanggal}
                     onChange={(e) => setTanggal(e.target.value)}
-                    className="w-full min-h-[46px] sm:min-h-0 pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-hidden bg-white"
+                    className="w-full min-h-[46px] sm:min-h-0 pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-hidden bg-white"
                   />
                 </div>
               </div>
@@ -1058,7 +1058,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       setAlpa(0);
                     }
                   }}
-                  className="w-full min-h-[46px] sm:min-h-0 px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-hidden bg-white"
+                  className="w-full min-h-[46px] sm:min-h-0 px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-hidden bg-white"
                 >
                   {kelasList.map((k) => (
                     <option key={k.id} value={k.nama}>
@@ -1094,7 +1094,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       setErrorMessage(null);
                     }
                   }}
-                  className="w-full min-h-[46px] sm:min-h-0 px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-hidden bg-white"
+                  className="w-full min-h-[46px] sm:min-h-0 px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-hidden bg-white"
                 >
                   {mapelList.map((m) => (
                     <option key={m.kode} value={m.nama}>
@@ -1109,15 +1109,15 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
             <div className="pt-4 border-t border-slate-100 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold sm:font-semibold text-slate-900 sm:text-slate-800">
-                  <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>Alokasi Waktu (Jam Ke)</span>
                 </label>
                 <div className="flex items-center gap-2">
                   {alokasiWaktuLabel ? (
                     <>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold tabular-nums">
                         <span>{alokasiWaktuLabel}</span>
-                        <span className="text-blue-600 font-semibold">· {selectedJamKe.length} JP</span>
+                        <span className="text-emerald-600 font-semibold">· {selectedJamKe.length} JP</span>
                       </span>
                       <button
                         type="button"
@@ -1147,8 +1147,8 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       title={`Jam ke-${jam}`}
                       className={`w-10 h-10 sm:w-9 sm:h-9 rounded-xl border text-sm sm:text-xs font-bold tabular-nums transition-all duration-150 cursor-pointer flex items-center justify-center ${
                         isSelected
-                          ? 'bg-gradient-to-b from-blue-600 to-blue-700 text-white border-blue-600 shadow-sm shadow-blue-600/25 ring-2 ring-blue-500/20'
-                          : 'bg-white hover:bg-blue-50/70 hover:text-blue-700 hover:border-blue-300 text-slate-700 border-slate-200/90 shadow-2xs'
+                          ? 'bg-gradient-to-b from-emerald-600 to-emerald-700 text-white border-emerald-600 shadow-sm shadow-emerald-600/25 ring-2 ring-emerald-500/20'
+                          : 'bg-white hover:bg-emerald-50/70 hover:text-emerald-700 hover:border-emerald-300 text-slate-700 border-slate-200/90 shadow-2xs'
                       }`}
                     >
                       {jam}
@@ -1171,7 +1171,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       setCptpModalSearch('');
                       setShowCPTPModal(true);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-300 sm:border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-slate-800 sm:text-slate-700 hover:text-blue-700 text-sm sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap bg-white"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-300 sm:border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-800 sm:text-slate-700 hover:text-emerald-700 text-sm sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap bg-white"
                   >
                     <BookOpen className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     <span>Bank Materi ({matchingCPTP.length})</span>
@@ -1204,7 +1204,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                         setErrorMessage(null);
                       }
                     }}
-                    className="w-full min-h-[48px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl border-2 border-blue-500/80 sm:border sm:border-blue-400 bg-white sm:bg-blue-50/30 text-base sm:text-sm font-semibold text-slate-950 leading-snug focus:ring-2 focus:ring-blue-500 focus:outline-hidden cursor-pointer"
+                    className="w-full min-h-[48px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl border-2 border-emerald-500/80 sm:border sm:border-emerald-400 bg-white sm:bg-emerald-50/30 text-base sm:text-sm font-semibold text-slate-950 leading-snug focus:ring-2 focus:ring-emerald-500 focus:outline-hidden cursor-pointer"
                   >
                     <option value="">-- Pilih Materi Pokok ({mapel}) --</option>
                     {materi.trim() && !selectedCPTPItem && (
@@ -1232,7 +1232,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                           Materi Terpilih
                         </span>
                         {selectedCPTPItem && (
-                          <span className="text-[13px] sm:text-xs font-semibold text-blue-800">
+                          <span className="text-[13px] sm:text-xs font-semibold text-emerald-800">
                             Fase {selectedCPTPItem.fase} · Elemen: {resolveCanonicalElemen(selectedCPTPItem)}
                           </span>
                         )}
@@ -1252,7 +1252,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                     if (e.target.value.trim()) setErrorMessage(null);
                   }}
                   placeholder="Tuliskan materi pokok yang diajarkan hari ini..."
-                  className="w-full min-h-[48px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-950 leading-snug focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
+                  className="w-full min-h-[48px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm font-medium text-slate-950 leading-snug focus:ring-2 focus:ring-emerald-500 focus:outline-hidden bg-white"
                 />
               )}
 
@@ -1269,7 +1269,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       : 'CP, TP & ATP terisi otomatis saat memilih dari Bank Materi'}
                   </span>
                   {selectedCPTPItem && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200/80 text-xs sm:text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-xs sm:text-[11px] font-semibold">
                       Fase {selectedCPTPItem.fase} · Elemen: {resolveCanonicalElemen(selectedCPTPItem)}
                     </span>
                   )}
@@ -1277,7 +1277,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCPTPDetails(!showCPTPDetails)}
-                  className="min-h-[36px] sm:min-h-0 text-sm sm:text-xs font-semibold text-blue-700 sm:text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer shrink-0"
+                  className="min-h-[36px] sm:min-h-0 text-sm sm:text-xs font-semibold text-emerald-700 sm:text-emerald-600 hover:text-emerald-800 flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <span>{showCPTPDetails ? 'Tutup CP/TP' : 'Ubah CP & TP'}</span>
                   {showCPTPDetails ? (
@@ -1299,7 +1299,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       value={cp}
                       onChange={(e) => setCp(e.target.value)}
                       placeholder="Capaian pembelajaran..."
-                      className="w-full p-3 sm:p-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none leading-relaxed"
+                      className="w-full p-3 sm:p-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 outline-none leading-relaxed"
                     />
                   </div>
                   <div>
@@ -1311,7 +1311,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       value={tp}
                       onChange={(e) => setTp(e.target.value)}
                       placeholder="Tujuan pembelajaran..."
-                      className="w-full p-3 sm:p-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none leading-relaxed"
+                      className="w-full p-3 sm:p-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 outline-none leading-relaxed"
                     />
                   </div>
                   <div>
@@ -1323,7 +1323,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       value={atp}
                       onChange={(e) => setAtp(e.target.value)}
                       placeholder="Alur tujuan pembelajaran..."
-                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 text-sm sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 text-sm sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
                     />
                   </div>
                 </div>
@@ -1349,7 +1349,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
               <button
                 type="button"
                 onClick={() => goToStep(2)}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <span>Lanjut ke Kehadiran</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1407,7 +1407,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   key: 'izin' as const,
                   label: 'Izin',
                   value: izin,
-                  accent: 'text-blue-700',
+                  accent: 'text-teal-700',
                 },
                 {
                   key: 'alpa' as const,
@@ -1456,7 +1456,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      Mindful <strong className="text-blue-700">{mindful}</strong>
+                      Mindful <strong className="text-teal-700">{mindful}</strong>
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
@@ -1521,7 +1521,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                           setMindful(v);
                           setSelectedTemplateId('custom');
                         },
-                        activeClass: 'bg-blue-600 text-white border-blue-600',
+                        activeClass: 'bg-teal-600 text-white border-teal-600',
                       },
                       {
                         title: 'Meaningful Learning',
@@ -1585,35 +1585,35 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
               <ChevronLeft className="w-4 h-4" />
               <span>Kembali</span>
             </button>
-            <button
-              type="button"
-              onClick={() => goToStep(3)}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <span>Lanjut ke Foto &amp; Kirim</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </section>
-      )}
+              <button
+                type="button"
+                onClick={() => goToStep(3)}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <span>Lanjut ke Foto &amp; Kirim</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
 
-      {/* ================================================================= */}
-      {/* STEP 3: FOTO, REFLEKSI & KIRIM                                    */}
-      {/* ================================================================= */}
-      {activeStep === 3 && (
-        <section className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
-          <div className="p-5 sm:p-6 space-y-5">
-            {/* Ringkasan Singkat Sebelum Kirim */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 pb-3 border-b border-slate-100">
-              <span className="font-semibold text-slate-900">{kelas}</span>
-              <span aria-hidden="true">·</span>
-              <span>{mapel}</span>
-              {alokasiWaktuLabel && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-blue-700 tabular-nums">{alokasiWaktuLabel}</span>
-                </>
-              )}
+        {/* ================================================================= */}
+        {/* STEP 3: FOTO, REFLEKSI & KIRIM                                    */}
+        {/* ================================================================= */}
+        {activeStep === 3 && (
+          <section className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+            <div className="p-5 sm:p-6 space-y-5">
+              {/* Ringkasan Singkat Sebelum Kirim */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 pb-3 border-b border-slate-100">
+                <span className="font-semibold text-slate-900">{kelas}</span>
+                <span aria-hidden="true">·</span>
+                <span>{mapel}</span>
+                {alokasiWaktuLabel && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-emerald-700 tabular-nums">{alokasiWaktuLabel}</span>
+                  </>
+                )}
               <span aria-hidden="true">·</span>
               <span className="truncate max-w-xs">{materi}</span>
               <span aria-hidden="true">·</span>
@@ -1655,7 +1655,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                     <div className="font-semibold text-slate-800 flex items-center gap-1.5">
                       {isUploadingPhoto ? (
                         <>
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
                           <span>Sedang menyimpan foto...</span>
                         </>
                       ) : (
@@ -1678,11 +1678,11 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   </div>
                 </div>
               ) : (
-                <label className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-slate-50 transition-colors">
+                <label className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-xl p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-slate-50 transition-colors">
                   {isCompressing || isUploadingPhoto ? (
                     <div className="flex flex-col items-center">
-                      <RefreshCw className="w-6 h-6 text-blue-600 animate-spin mb-2" />
-                      <span className="text-xs font-semibold text-blue-700">
+                      <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin mb-2" />
+                      <span className="text-xs font-semibold text-emerald-700">
                         {isCompressing ? 'Memproses foto...' : 'Mengunggah foto...'}
                       </span>
                     </div>
@@ -1722,7 +1722,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                       setKetercapaian(e.target.value as KetercapaianRefleksi);
                       setSelectedTemplateId('custom');
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
                   >
                     {KETERCAPAIAN_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -1737,7 +1737,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   <select
                     value={kendala}
                     onChange={(e) => setKendala(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
                   >
                     <option value="Tidak Ada">Tidak Ada Kendala</option>
                     <option value="Waktu Terbatas">Waktu Terbatas</option>
@@ -1756,7 +1756,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   <select
                     value={tindakLanjut}
                     onChange={(e) => setTindakLanjut(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
                   >
                     <option value="Pengayaan">Pengayaan Materi</option>
                     <option value="Praktik Lanjutan">Praktik Lanjutan</option>
@@ -1775,7 +1775,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   <button
                     type="button"
                     onClick={handleAutoNarrative}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200 transition-colors cursor-pointer self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold border border-emerald-200 transition-colors cursor-pointer self-start sm:self-auto"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Perbarui Narasi Otomatis</span>
@@ -1786,7 +1786,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   value={narasiRefleksi}
                   onChange={(e) => setNarasiRefleksi(e.target.value)}
                   placeholder="Narasi refleksi otomatis terisi..."
-                  className="w-full p-3 rounded-xl border border-slate-300 text-sm text-slate-800 leading-relaxed focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
+                  className="w-full p-3 rounded-xl border border-slate-300 text-sm text-slate-800 leading-relaxed focus:ring-2 focus:ring-emerald-500 focus:outline-hidden bg-white"
                 />
               </div>
             </div>
@@ -1861,7 +1861,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
             <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <div className="text-sm sm:text-xs font-semibold text-slate-800">
                 Mapel:{' '}
-                <span className="text-blue-700">
+                <span className="text-emerald-700">
                   {selectedMapelObj ? `${selectedMapelObj.kode} · ${selectedMapelObj.nama}` : mapel || 'Belum dipilih'}
                 </span>{' '}
                 <span className="text-slate-500 font-normal">({matchingCPTP.length} Materi)</span>
@@ -1874,7 +1874,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                   value={cptpModalSearch}
                   onChange={(e) => setCptpModalSearch(e.target.value)}
                   placeholder="Cari materi atau tujuan..."
-                  className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 sm:border-slate-200 text-base sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 sm:border-slate-200 text-base sm:text-xs text-slate-900 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>
             </div>
@@ -1907,7 +1907,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                           setIsManualMateriMode(true);
                           setShowCPTPModal(false);
                         }}
-                        className="inline-flex items-center justify-center min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-xs font-semibold transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-xs font-semibold transition-colors cursor-pointer"
                       >
                         Ketik Materi Secara Manual
                       </button>
@@ -1919,11 +1919,11 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
 
                 return groupedModalItems.map((group) => (
                   <div key={group.elemen} className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-50/80 border border-blue-200/70">
-                      <span className="text-sm sm:text-xs font-extrabold text-blue-950">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200/70">
+                      <span className="text-sm sm:text-xs font-extrabold text-emerald-950">
                         Elemen: {group.elemen}
                       </span>
-                      <span className="text-xs font-semibold text-blue-700 shrink-0 tabular-nums">
+                      <span className="text-xs font-semibold text-emerald-700 shrink-0 tabular-nums">
                         {group.items.length} Materi
                       </span>
                     </div>
@@ -1938,12 +1938,12 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                           <div
                             key={item.id}
                             className={`py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
-                              isCurrentSelected ? 'bg-blue-50/50 -mx-2 px-2 rounded-xl' : ''
+                              isCurrentSelected ? 'bg-emerald-50/50 -mx-2 px-2 rounded-xl' : ''
                             }`}
                           >
                             <div className="space-y-1.5 sm:space-y-1 flex-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] sm:text-xs text-slate-600 sm:text-slate-500 leading-snug">
-                                <span className="font-bold sm:font-semibold text-blue-700">
+                                <span className="font-bold sm:font-semibold text-emerald-700">
                                   {mapelObj ? `${item.mapel_kode} · ${mapelObj.nama}` : item.mapel_kode}
                                 </span>
                                 <span aria-hidden="true">·</span>
@@ -1970,8 +1970,8 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                               onClick={() => handleApplyCPTP(item)}
                               className={`min-h-[44px] sm:min-h-0 w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl text-sm sm:text-xs font-bold sm:font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                                 isCurrentSelected
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                               }`}
                             >
                               {isCurrentSelected ? (

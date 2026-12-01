@@ -372,10 +372,10 @@ export default function App() {
 
             <button
               onClick={() => setIsShareModalOpen(true)}
-              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100/90 text-blue-700 border border-blue-200 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/90 text-emerald-700 border border-emerald-200 text-xs font-bold transition-all shadow-2xs cursor-pointer"
               title="Bagikan tautan aplikasi ke rekan guru"
             >
-              <Share2 className="w-3.5 h-3.5 text-blue-600" />
+              <Share2 className="w-3.5 h-3.5 text-emerald-600" />
               <span>Bagikan</span>
             </button>
 

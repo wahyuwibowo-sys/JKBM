@@ -364,7 +364,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                       {formatTanggalDMY(j.tanggal)}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-blue-700">{j.kelas}</span>
+                    <span className="font-semibold text-emerald-700">{j.kelas}</span>
                     <span aria-hidden="true">·</span>
                     <span
                       className={`font-semibold ${
@@ -498,7 +498,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Kelas</span>
-                <span className="font-bold text-blue-900">{reviewingJournal.kelas}</span>
+                <span className="font-bold text-emerald-900">{reviewingJournal.kelas}</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Mapel</span>
@@ -510,8 +510,8 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-2 text-xs">
-              <span className="font-bold text-blue-950 block text-sm">
+            <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100 space-y-2 text-xs">
+              <span className="font-bold text-emerald-950 block text-sm">
                 Materi: {reviewingJournal.materi}
               </span>
             </div>
@@ -559,7 +559,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                       setCatatanSupervisi(note);
                     }
                   }}
-                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
+                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
                   title="Generate otomatis catatan supervisi kontekstual berdasarkan isi materi, refleksi, & Deep Learning"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -618,7 +618,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                     <select
                       value={supervisiMindful}
                       onChange={(e) => setSupervisiMindful(e.target.value as DeepLearningLevel)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-blue-900 bg-slate-50 focus:bg-white focus:ring-1 focus:ring-purple-500 cursor-pointer"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-teal-900 bg-slate-50 focus:bg-white focus:ring-1 focus:ring-purple-500 cursor-pointer"
                     >
                       <option value="Sangat Terlihat">Sangat Terlihat</option>
                       <option value="Terlihat">Terlihat</option>
@@ -830,7 +830,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                 <button
                   type="button"
                   onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'apresiasi'))}
-                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
+                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
                   title="Generate otomatis rekomendasi supervisi massal"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />

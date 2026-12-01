@@ -262,9 +262,9 @@ export const AdminJournalManager: React.FC<AdminJournalManagerProps> = ({
         <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
             <span>Guru Mengisi</span>
-            <Users className="w-4 h-4 text-blue-500" />
+            <Users className="w-4 h-4 text-teal-500" />
           </div>
-          <div className="text-2xl font-black text-blue-700 mt-1 tabular-nums">{stats.teachers}</div>
+          <div className="text-2xl font-black text-teal-700 mt-1 tabular-nums">{stats.teachers}</div>
         </div>
         <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
@@ -480,7 +480,7 @@ export const AdminJournalManager: React.FC<AdminJournalManagerProps> = ({
                         </div>
                       </td>
                       <td className="p-3">
-                        <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-800 font-bold text-[11px]">
+                        <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold text-[11px]">
                           {j.kelas}
                         </span>
                         <div className="text-[11px] font-semibold text-slate-600 mt-0.5 max-w-[200px] truncate">
@@ -504,7 +504,7 @@ export const AdminJournalManager: React.FC<AdminJournalManagerProps> = ({
                           <button
                             type="button"
                             onClick={() => onViewJournal(j)}
-                            className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors cursor-pointer"
                             title="Lihat detail jurnal"
                           >
                             <Eye className="w-3.5 h-3.5" />

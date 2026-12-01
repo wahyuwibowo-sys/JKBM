@@ -104,7 +104,7 @@ export const GuruJournalHistory: React.FC<GuruJournalHistoryProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari materi, kelas (misal XI TKJ 1), atau mata pelajaran..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
           />
         </div>
 
@@ -177,7 +177,7 @@ export const GuruJournalHistory: React.FC<GuruJournalHistoryProps> = ({
                         </>
                       )}
                       <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-blue-700">{j.kelas}</span>
+                      <span className="font-semibold text-emerald-700">{j.kelas}</span>
                       <span aria-hidden="true">·</span>
                       <span className="truncate">{j.mapel}</span>
                       <span aria-hidden="true">·</span>

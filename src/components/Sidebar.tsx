@@ -104,10 +104,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     guru: {
       label: 'Guru Mata Pelajaran',
       shortLabel: 'GURU',
-      badgeClass: 'text-blue-300 bg-blue-500/10 border-blue-500/20',
-      avatarBg: 'bg-blue-600 text-white',
+      badgeClass: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/20',
+      avatarBg: 'bg-emerald-600 text-white',
       initials: currentUser.kode_guru ? `#${currentUser.kode_guru}` : 'GR',
-      activeColor: 'bg-blue-600 text-white shadow-xs',
+      activeColor: 'bg-emerald-600 text-white shadow-xs',
     },
   }[currentUser.role] || {
     label: 'Pengguna',
@@ -240,11 +240,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     isCollapsed ? 'justify-center px-0' : ''
                   } ${
                     currentTab === 'guru-dashboard'
-                      ? 'bg-blue-600 text-white font-bold shadow-xs'
+                      ? 'bg-emerald-600 text-white font-bold shadow-xs'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <LayoutDashboard className="w-4 h-4 shrink-0 text-blue-400" />
+                  <LayoutDashboard className={`w-4 h-4 shrink-0 ${currentTab === 'guru-dashboard' ? 'text-white' : 'text-emerald-400'}`} />
                   {!isCollapsed && <span className="truncate">Dashboard Guru</span>}
                 </button>
 
@@ -256,11 +256,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     isCollapsed ? 'justify-center px-0' : ''
                   } ${
                     currentTab === 'guru-riwayat'
-                      ? 'bg-blue-600 text-white font-bold shadow-xs'
+                      ? 'bg-emerald-600 text-white font-bold shadow-xs'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <Clock className="w-4 h-4 shrink-0 text-blue-400" />
+                  <Clock className={`w-4 h-4 shrink-0 ${currentTab === 'guru-riwayat' ? 'text-white' : 'text-emerald-400'}`} />
                   {!isCollapsed && <span className="truncate">Riwayat Jurnal Saya</span>}
                 </button>
 
@@ -272,11 +272,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     isCollapsed ? 'justify-center px-0' : ''
                   } ${
                     currentTab === 'laporan'
-                      ? 'bg-blue-600 text-white font-bold shadow-xs'
+                      ? 'bg-emerald-600 text-white font-bold shadow-xs'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <FileSpreadsheet className="w-4 h-4 shrink-0 text-blue-400" />
+                  <FileSpreadsheet className={`w-4 h-4 shrink-0 ${currentTab === 'laporan' ? 'text-white' : 'text-emerald-400'}`} />
                   {!isCollapsed && <span className="truncate">Cetak &amp; Ekspor Jurnal</span>}
                 </button>
               </>
@@ -551,7 +551,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                   >
-                    <KeyRound className="w-4 h-4 text-blue-400" />
+                    <KeyRound className="w-4 h-4 text-emerald-400" />
                     <span>Ubah Kata Sandi</span>
                   </button>
                 )}
@@ -564,7 +564,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }}
                   className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Share2 className="w-4 h-4 text-blue-400" />
+                  <Share2 className="w-4 h-4 text-emerald-400" />
                   <span>Bagikan Link Aplikasi</span>
                 </button>
 

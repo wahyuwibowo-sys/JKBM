@@ -386,7 +386,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                             ? 'bg-purple-100 text-purple-800 border border-purple-200'
                             : u.role === 'admin'
                             ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                            : 'bg-blue-100 text-blue-800 border border-blue-200'
+                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                         }`}
                       >
                         {u.role === 'kepsek' ? 'Kepala Sekolah' : u.role === 'admin' ? 'Administrator' : 'Guru Mapel'}
@@ -396,7 +396,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                     <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
                       <span>NIP: <strong className="font-mono text-slate-700 tracking-wide">{formatNip(u.nip)}</strong></span>
                       <span>•</span>
-                      <span>Username: <strong className="font-mono text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">@{u.username}</strong></span>
+                      <span>Username: <strong className="font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">@{u.username}</strong></span>
                       <span>•</span>
                       <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
                         <KeyRound className="w-3 h-3 text-slate-500" />
@@ -421,7 +421,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                         {displayedMapels.map((m) => (
                           <span
                             key={m}
-                            className="px-2 py-0.2 rounded-sm bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-100"
+                            className="px-2 py-0.2 rounded-sm bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-100"
                           >
                             {m}
                           </span>
@@ -447,10 +447,10 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenPasswordModal(u)}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-blue-400 text-slate-700 hover:text-blue-700 text-xs font-semibold hover:bg-blue-50/50 transition-colors flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-400 text-slate-700 hover:text-emerald-700 text-xs font-semibold hover:bg-emerald-50/50 transition-colors flex items-center gap-1 cursor-pointer"
                       title="Ubah kata sandi akun guru ini"
                     >
-                      <KeyRound className="w-3 h-3 text-blue-600" />
+                      <KeyRound className="w-3 h-3 text-emerald-600" />
                       <span>Ubah Sandi</span>
                     </button>
 
@@ -480,7 +480,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                       <button
                         onClick={() => handleChangeRole(u.id, 'guru', u.nama)}
                         className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
-                          u.role === 'guru' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                          u.role === 'guru' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                         }`}
                         title="Ubah role menjadi Guru"
                       >
@@ -536,7 +536,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                <Users className="w-5 h-5 text-blue-600" />
+                <Users className="w-5 h-5 text-emerald-600" />
                 <span>Daftar 66 Guru Resmi SMKN 1 Sidayu Gresik</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -556,7 +556,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama guru, NIP, atau kode guru (1-66)..."
-              className="w-full pl-11 pr-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/50 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              className="w-full pl-11 pr-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/50 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
             />
           </div>
 
@@ -589,7 +589,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                           t.mapel_diampu.map((m) => (
                             <span
                               key={m}
-                              className="px-2 py-0.5 rounded-sm bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-100"
+                              className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-100"
                             >
                               {m}
                             </span>
@@ -707,7 +707,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                   key={j}
                   onClick={() => setFilterJurusan(j)}
                   className={`px-3 py-1 rounded-lg transition-colors ${
-                    filterJurusan === j ? 'bg-white text-blue-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    filterJurusan === j ? 'bg-white text-emerald-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {j}
@@ -724,7 +724,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                 <div>
                   <div className="text-sm font-extrabold text-slate-900">{k.nama}</div>
                   <div className="text-[11px] text-slate-500 font-semibold">
-                    Jurusan: <span className="text-blue-700 font-bold">{k.jurusan}</span> • Tingkat {k.tingkat}
+                    Jurusan: <span className="text-emerald-700 font-bold">{k.jurusan}</span> • Tingkat {k.tingkat}
                   </div>
                 </div>
                 <div className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-black border border-emerald-200">
@@ -760,7 +760,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                     <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-xs">
                       {j.hari}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 font-bold text-xs">
+                    <span className="px-2 py-0.5 rounded-md bg-teal-100 text-teal-900 font-bold text-xs">
                       {j.kelas}
                     </span>
                     <span className="font-mono text-xs text-slate-500">{j.jam_ke}</span>
@@ -802,11 +802,11 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
 
                 {mapelGroup.elemenGroups.map((elemenGroup) => (
                   <div key={`${mapelGroup.mapel_kode}-${elemenGroup.elemen}`} className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-blue-50/90 border border-blue-200/80">
-                      <span className="text-xs font-extrabold text-blue-950">
+                    <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200/80">
+                      <span className="text-xs font-extrabold text-emerald-950">
                         Elemen: {elemenGroup.elemen}
                       </span>
-                      <span className="text-[11px] font-bold text-blue-700 tabular-nums">
+                      <span className="text-[11px] font-bold text-emerald-700 tabular-nums">
                         {elemenGroup.items.length} Materi
                       </span>
                     </div>
@@ -816,7 +816,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                         key={item.id}
                         className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs"
                       >
-                        <div className="flex items-center justify-between font-bold text-blue-900 gap-2 flex-wrap">
+                        <div className="flex items-center justify-between font-bold text-emerald-900 gap-2 flex-wrap">
                           <span>
                             {elemenGroup.elemen} (Mapel: {item.mapel_kode} · Fase {item.fase})
                           </span>
@@ -825,7 +825,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                         {item.materi_pokok && (
                           <div>
                             <strong className="text-slate-900">Materi Pokok:</strong>
-                            <p className="text-blue-950 font-bold mt-0.5">{item.materi_pokok}</p>
+                            <p className="text-emerald-950 font-bold mt-0.5">{item.materi_pokok}</p>
                           </div>
                         )}
                         <div>
@@ -867,7 +867,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                       #{editingMapelTarget.kodeGuru}
                     </span>
                   )}
-                  <span className="text-xs font-bold text-blue-700">{editingMapelTarget.nama}</span>
+                  <span className="text-xs font-bold text-emerald-700">{editingMapelTarget.nama}</span>
                 </div>
               </div>
               <button
@@ -881,7 +881,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
 
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span>Centang mata pelajaran dari {mapelList.length} mapel resmi yang diajarkan:</span>
-              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
+              <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
                 {selectedMapels.length} Dipilih
               </span>
             </div>
@@ -896,7 +896,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                     onClick={() => toggleMapelSelection(m.kode)}
                     className={`p-2.5 rounded-xl text-left border transition-all text-xs flex items-center justify-between cursor-pointer ${
                       isChecked
-                        ? 'border-blue-600 bg-blue-50/80 text-blue-900 font-bold'
+                        ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 font-bold'
                         : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                     }`}
                   >
@@ -904,7 +904,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                       <span className="font-mono font-bold block">{m.kode}</span>
                       <span className="text-[11px] truncate block max-w-[130px]">{m.nama}</span>
                     </div>
-                    {isChecked && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                    {isChecked && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
                   </button>
                 );
               })}
@@ -921,7 +921,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
               <button
                 type="button"
                 onClick={handleSaveMapels}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
                 Simpan Mapel
               </button>
@@ -938,7 +938,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <div>
@@ -979,10 +979,10 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                   onChange={(e) => setAdminCustomPassword(e.target.value)}
                   placeholder="Masukkan kata sandi baru (min 4 karakter)"
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-500 focus:ring-3 focus:ring-blue-100 outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 outline-none font-mono"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Sandi default sistem: <span className="font-mono text-blue-600">guru123</span> (atau NIP)
+                  Sandi default sistem: <span className="font-mono text-emerald-600">guru123</span> (atau NIP)
                 </p>
               </div>
 
@@ -996,7 +996,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Simpan Sandi</span>

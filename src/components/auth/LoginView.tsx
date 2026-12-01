@@ -113,8 +113,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col justify-between relative overflow-hidden font-sans">
       {/* Background Decor */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-900/40 via-slate-900 to-slate-950 pointer-events-none" />
-      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-blue-500/30 to-transparent" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-900/45 via-slate-900 to-slate-950 pointer-events-none" />
+      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-emerald-500/35 to-transparent" />
 
       {/* Top Bar Header */}
       <header className="relative z-10 py-3.5 px-4 sm:px-6 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md">
@@ -132,7 +132,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <h1 className="text-xs sm:text-sm font-extrabold text-white tracking-wide">
                 SMKN 1 SIDAYU GRESIK
               </h1>
-              <p className="text-[10px] sm:text-[11px] text-blue-300 font-medium hidden sm:block">
+              <p className="text-[10px] sm:text-[11px] text-emerald-300 font-medium hidden sm:block">
                 Pemerintah Provinsi Jawa Timur • Dinas Pendidikan
               </p>
             </div>
@@ -142,19 +142,19 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <button
               type="button"
               onClick={() => setShowShareModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 text-blue-200 hover:text-white border border-blue-400/40 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 hover:text-white border border-emerald-400/40 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
               title="Bagikan tautan aplikasi"
             >
-              <Share2 className="w-3.5 h-3.5 text-blue-300" />
+              <Share2 className="w-3.5 h-3.5 text-emerald-300" />
               <span className="hidden sm:inline">Bagikan</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenVerificationModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-blue-200 hover:text-white border border-slate-700 text-xs font-semibold transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-emerald-200 hover:text-white border border-slate-700 text-xs font-semibold transition-all shadow-sm cursor-pointer"
             >
-              <QrCode className="w-3.5 h-3.5 text-blue-400" />
+              <QrCode className="w-3.5 h-3.5 text-emerald-400" />
               <span className="hidden sm:inline">Cek QR</span>
             </button>
           </div>
@@ -167,7 +167,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           {/* Main Card Container */}
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden">
             {/* Header: Muncul Logo di Awal */}
-            <div className="bg-gradient-to-br from-blue-700 via-indigo-700 to-slate-900 p-6 sm:p-7 text-white text-center relative overflow-hidden">
+            <div className="bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 p-6 sm:p-7 text-white text-center relative overflow-hidden">
               <div className="relative z-10 flex flex-col items-center">
                 {/* Logo Jawa Timur Resmi */}
                 <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl bg-white p-2 shadow-lg flex items-center justify-center mb-3.5 border-2 border-white/60">
@@ -181,13 +181,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   />
                 </div>
 
-                <span className="inline-block px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/15 text-blue-100 border border-white/20 mb-1">
+                <span className="inline-block px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/15 text-emerald-100 border border-white/20 mb-1">
                   Pemerintah Provinsi Jawa Timur
                 </span>
                 <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
                   SMKN 1 SIDAYU GRESIK
                 </h2>
-                <p className="text-xs font-semibold text-blue-200 mt-0.5">
+                <p className="text-xs font-semibold text-emerald-200 mt-0.5">
                   E-Jurnal Pembelajaran Mendalam
                 </p>
               </div>
@@ -242,7 +242,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       autoFocus
                       disabled={lockoutTimer > 0}
                       autoComplete="username"
-                      className="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 text-sm text-slate-900 placeholder:text-slate-400 transition-all outline-none font-medium bg-slate-50 focus:bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 text-sm text-slate-900 placeholder:text-slate-400 transition-all outline-none font-medium bg-slate-50 focus:bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -264,7 +264,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       required
                       disabled={lockoutTimer > 0}
                       autoComplete="current-password"
-                      className="w-full pl-10 pr-11 py-3 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 text-sm text-slate-900 placeholder:text-slate-400 transition-all outline-none font-medium bg-slate-50 focus:bg-white font-mono disabled:bg-slate-100 disabled:cursor-not-allowed"
+                      className="w-full pl-10 pr-11 py-3 rounded-2xl border border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 text-sm text-slate-900 placeholder:text-slate-400 transition-all outline-none font-medium bg-slate-50 focus:bg-white font-mono disabled:bg-slate-100 disabled:cursor-not-allowed"
                     />
                     <button
                       type="button"
@@ -284,7 +284,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                      className="w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500"
                     />
                     <span>Ingat NIP/Username di perangkat ini</span>
                   </label>
@@ -294,7 +294,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <button
                   type="submit"
                   disabled={isLoading || lockoutTimer > 0}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer active:scale-98"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 hover:from-emerald-700 hover:to-green-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer active:scale-98"
                 >
                   {isLoading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -323,9 +323,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenVerificationModal}
-                    className="text-slate-500 hover:text-slate-700 font-medium inline-flex items-center gap-1 cursor-pointer"
+                    className="text-slate-500 hover:text-emerald-700 font-medium inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <QrCode className="w-3.5 h-3.5 text-blue-500" />
+                    <QrCode className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Pindai / Cek QR Dokumen</span>
                   </button>
                 </div>

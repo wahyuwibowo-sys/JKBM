@@ -290,7 +290,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
               title={`Cetak atau simpan PDF: ${generatePdfFileName()}.pdf`}
             >
               <Printer className="w-4 h-4" />
@@ -359,7 +359,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                 type="checkbox"
                 checked={includePhotosInPrint}
                 onChange={(e) => setIncludePhotosInPrint(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
               />
               <span>Sertakan Foto ({totalPhotosCount})</span>
             </label>
@@ -391,7 +391,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
               <select
                 value={filterGuru}
                 onChange={(e) => setFilterGuru(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-emerald-500"
               >
                 <option value="SEMUA">Semua Guru</option>
                 {teachers.map((t) => (
@@ -407,7 +407,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
             <select
               value={filterMapel}
               onChange={(e) => setFilterMapel(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="SEMUA">Semua Mapel</option>
               {mapelList.map((m) => (
@@ -422,7 +422,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
             <select
               value={filterKelas}
               onChange={(e) => setFilterKelas(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="SEMUA">Semua Kelas</option>
               {kelasList.map((k) => (
@@ -437,7 +437,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
             <select
               value={filterBulan}
               onChange={(e) => setFilterBulan(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="SEMUA">Semua Bulan</option>
               <option value="01">Januari</option>
@@ -459,7 +459,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
             <select
               value={filterSemester}
               onChange={(e) => setFilterSemester(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="Ganjil">Semester Ganjil</option>
               <option value="Genap">Semester Genap</option>
@@ -569,7 +569,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
             </div>
             <div>
               <span className="text-slate-500 block text-[10px] font-bold">KELAS:</span>
-              <span className="font-bold text-blue-900">{filterKelas}</span>
+              <span className="font-bold text-emerald-900">{filterKelas}</span>
             </div>
             <div>
               <span className="text-slate-500 block text-[10px] font-bold">TOTAL JURNAL:</span>
@@ -581,7 +581,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
           <div className="mb-6">
             <h4 className="text-xs font-extrabold uppercase text-slate-900 mb-2 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-blue-700" />
+                <FileText className="w-3.5 h-3.5 text-emerald-700" />
                 <span>1. Rekapitulasi Jurnal Pembelajaran Guru</span>
               </div>
               <span className="text-[10px] font-normal text-slate-500 normal-case">
@@ -618,7 +618,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="p-2 border-r border-slate-200 font-bold text-blue-900">{j.kelas}</td>
+                      <td className="p-2 border-r border-slate-200 font-bold text-emerald-900">{j.kelas}</td>
                       <td className="p-2 border-r border-slate-200">
                         <div className="font-bold text-slate-900">{j.materi}</div>
                         <div className="text-[10px] text-slate-500 italic mt-0.5">
@@ -694,7 +694,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                 </div>
                 <div className="flex justify-between">
                   <span>Izin:</span>
-                  <span className="font-bold text-blue-700">{totalIzin} Siswa</span>
+                  <span className="font-bold text-teal-700">{totalIzin} Siswa</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Alpa:</span>
@@ -713,11 +713,11 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                 <div>
                   <div className="flex justify-between text-[11px] mb-0.5">
                     <span>Mindful Learning (Fokus & Atensi):</span>
-                    <span className="font-bold text-blue-800">{dlMindful} / {filteredJournals.length} Jurnal</span>
+                    <span className="font-bold text-teal-800">{dlMindful} / {filteredJournals.length} Jurnal</span>
                   </div>
                   <div className="w-full bg-slate-200 rounded-full h-1.5">
                     <div
-                      className="bg-blue-600 h-1.5 rounded-full"
+                      className="bg-teal-600 h-1.5 rounded-full"
                       style={{ width: `${filteredJournals.length > 0 ? (dlMindful / filteredJournals.length) * 100 : 0}%` }}
                     ></div>
                   </div>
@@ -778,7 +778,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-blue-900 bg-blue-100 px-2 py-0.5 rounded">
+                        <span className="font-mono font-bold text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded">
                           {j.id}
                         </span>
                         <span className="font-bold text-slate-800">{j.kelas}</span>
@@ -1065,7 +1065,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800 w-36 print:w-28">Guru Pengampu</td>
                         <td className="p-2 print:py-1 print:px-2.5 font-bold text-slate-900">{jurnal.guru_nama}</td>
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800 w-28 print:w-20">Kelas</td>
-                        <td className="p-2 print:py-1 print:px-2.5 font-bold text-blue-900">{jurnal.kelas}</td>
+                        <td className="p-2 print:py-1 print:px-2.5 font-bold text-emerald-900">{jurnal.kelas}</td>
                       </tr>
                       <tr className="border-b border-slate-200">
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800">NIP</td>
@@ -1140,9 +1140,9 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
 
                 {/* Deep Learning */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2.5 print:mb-1.5 text-xs print:text-[9.5px] break-inside-avoid">
-                  <div className="p-2 print:py-1.5 print:px-2 rounded-xl border border-slate-300 bg-blue-50/30 print:bg-white text-center shadow-2xs">
+                  <div className="p-2 print:py-1.5 print:px-2 rounded-xl border border-slate-300 bg-teal-50/30 print:bg-white text-center shadow-2xs">
                     <span className="text-[9.5px] print:text-[8px] text-slate-500 block font-semibold mb-0.5">Mindful Learning</span>
-                    <span className="font-black text-blue-900 text-xs print:text-[10.5px]">{jurnal.deep_learning.mindful}</span>
+                    <span className="font-black text-teal-900 text-xs print:text-[10.5px]">{jurnal.deep_learning.mindful}</span>
                   </div>
                   <div className="p-2 print:py-1.5 print:px-2 rounded-xl border border-slate-300 bg-emerald-50/30 print:bg-white text-center shadow-2xs">
                     <span className="text-[9.5px] print:text-[8px] text-slate-500 block font-semibold mb-0.5">Meaningful Learning</span>

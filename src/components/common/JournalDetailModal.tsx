@@ -85,14 +85,14 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
               {formatTanggalDMY(journal.tanggal)}
             </span>
             {journal.alokasi_waktu && (
-              <span className="text-[11px] font-semibold text-blue-700 mt-0.5 block tabular-nums">
+              <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block tabular-nums">
                 {journal.alokasi_waktu}
               </span>
             )}
           </div>
           <div>
             <span className="text-slate-500 block">Kelas</span>
-            <span className="font-semibold text-blue-700 mt-0.5 block">{journal.kelas}</span>
+            <span className="font-semibold text-emerald-700 mt-0.5 block">{journal.kelas}</span>
           </div>
           <div>
             <span className="text-slate-500 block">Guru Pengampu</span>
@@ -126,9 +126,9 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
                   {journal.kehadiran.sakit}
                 </div>
               </div>
-              <div className="py-2 px-2 rounded-xl bg-blue-50 border border-blue-200">
-                <div className="text-[11px] text-blue-700">Izin</div>
-                <div className="text-base font-bold text-blue-800 font-mono tabular-nums">
+              <div className="py-2 px-2 rounded-xl bg-teal-50 border border-teal-200">
+                <div className="text-[11px] text-teal-700">Izin</div>
+                <div className="text-base font-bold text-teal-800 font-mono tabular-nums">
                   {journal.kehadiran.izin}
                 </div>
               </div>
@@ -157,7 +157,7 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                 <span className="text-[11px] text-slate-500 block">Mindful</span>
-                <span className="font-semibold text-blue-700 mt-0.5 block">
+                <span className="font-semibold text-teal-700 mt-0.5 block">
                   {journal.deep_learning.mindful}
                 </span>
               </div>

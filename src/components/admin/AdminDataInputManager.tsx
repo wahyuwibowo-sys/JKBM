@@ -811,8 +811,8 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                           }}
                           className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                             isChecked
-                              ? 'bg-blue-600 text-white shadow-2xs'
-                              : 'bg-white text-slate-700 border border-slate-200 hover:border-blue-400'
+                              ? 'bg-emerald-600 text-white shadow-2xs'
+                              : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-400'
                           }`}
                         >
                           {m.kode} - {m.nama}
@@ -864,7 +864,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                       <td className="p-3">
                         <div className="flex flex-wrap gap-1">
                           {(t.mapel_diampu || ['-']).map((m) => (
-                            <span key={m} className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-100">
+                            <span key={m} className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-100">
                               {m}
                             </span>
                           ))}
@@ -875,7 +875,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                           <button
                             type="button"
                             onClick={() => handleEditGuru(t)}
-                            className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
                             title="Edit data guru"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -989,7 +989,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleEditMapel(m)}
-                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-blue-600"
+                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-emerald-600"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -1102,14 +1102,14 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                 <div key={k.id} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between">
                   <div>
                     <h5 className="font-extrabold text-sm text-slate-900">{k.nama}</h5>
-                    <span className="text-[10px] text-blue-700 font-bold">{k.jurusan} • Tingkat {k.tingkat}</span>
+                    <span className="text-[10px] text-emerald-700 font-bold">{k.jurusan} • Tingkat {k.tingkat}</span>
                     <span className="block text-[10px] text-slate-500">{k.jumlah_siswa} Siswa</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleEditKelas(k)}
-                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-blue-600"
+                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-emerald-600"
                     >
                       <Edit2 className="w-3 h-3" />
                     </button>
@@ -1279,7 +1279,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                         <span className="font-bold block">{j.hari}</span>
                         <span className="text-[10px] text-slate-500 font-mono">{j.jam_ke}</span>
                       </td>
-                      <td className="p-3 font-bold text-blue-700">{j.kelas}</td>
+                      <td className="p-3 font-bold text-emerald-700">{j.kelas}</td>
                       <td className="p-3">
                         <span className="font-bold text-slate-900 block">{j.mapel_nama}</span>
                         <span className="text-[10px] text-slate-400 font-mono">{j.mapel_kode}</span>
@@ -1290,7 +1290,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                           <button
                             type="button"
                             onClick={() => handleEditJadwal(j)}
-                            className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
+                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                             title="Edit jadwal"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -1389,7 +1389,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                   onChange={(e) => updateCptpField({ materi_pokok: e.target.value })}
                   placeholder="Contoh: Konfigurasi VLAN & Inter-VLAN Routing pada Switch Manageable"
                   required
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 sm:border-slate-200 text-base sm:text-xs font-bold text-blue-950 bg-white"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 sm:border-slate-200 text-base sm:text-xs font-bold text-emerald-950 bg-white"
                 />
               </div>
 
@@ -1596,11 +1596,11 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
 
                     {mapelGroup.elemenGroups.map((elemenGroup) => (
                       <div key={`${mapelGroup.mapel_kode}-${elemenGroup.elemen}`} className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-blue-50/90 border border-blue-200/80">
-                          <span className="text-xs font-extrabold text-blue-950">
+                        <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200/80">
+                          <span className="text-xs font-extrabold text-emerald-950">
                             Elemen: {elemenGroup.elemen}
                           </span>
-                          <span className="text-[11px] font-bold text-blue-700 tabular-nums shrink-0">
+                          <span className="text-[11px] font-bold text-emerald-700 tabular-nums shrink-0">
                             {elemenGroup.items.length} Materi
                           </span>
                         </div>
@@ -1614,7 +1614,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-800 text-xs sm:text-[11px] font-bold">
+                                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs sm:text-[11px] font-bold">
                                     {mapelObj ? `${item.mapel_kode} - ${mapelObj.nama}` : item.mapel_kode}
                                   </span>
                                   <span className="px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800 text-xs sm:text-[10px] font-bold">
@@ -1629,7 +1629,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleEditCPTP(item)}
-                                    className="p-2 sm:p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer"
+                                    className="p-2 sm:p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                                     title="Edit CP/TP & Materi"
                                   >
                                     <Edit2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -1650,7 +1650,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                                   <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-slate-400 block">
                                     Materi Pokok:
                                   </span>
-                                  <p className="text-[15px] sm:text-xs font-extrabold text-blue-950 leading-snug">
+                                  <p className="text-[15px] sm:text-xs font-extrabold text-emerald-950 leading-snug">
                                     {item.materi_pokok}
                                   </p>
                                 </div>

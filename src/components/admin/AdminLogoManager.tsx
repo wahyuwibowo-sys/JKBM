@@ -100,7 +100,7 @@ export const AdminLogoManager: React.FC<AdminLogoManagerProps> = ({ config, onUp
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-800">1. Lambang Jawa Timur (Resmi)</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800">
                 jatim.svg
               </span>
             </div>

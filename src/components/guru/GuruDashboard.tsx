@@ -128,7 +128,7 @@ export const GuruDashboard: React.FC<GuruDashboardProps> = ({
         <div className="bg-white p-5 rounded-2xl border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs font-semibold">Total Jurnal</span>
-            <FileText className="w-4 h-4 text-blue-600" />
+            <FileText className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold text-slate-900 font-mono tabular-nums">
             {totalJurnal}
@@ -174,7 +174,7 @@ export const GuruDashboard: React.FC<GuruDashboardProps> = ({
       <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-blue-600" />
+            <Calendar className="w-4 h-4 text-emerald-600" />
             <h3 className="text-base font-bold text-slate-900">Jadwal Mengajar Saya</h3>
           </div>
           <span className="text-xs text-slate-500 font-medium tabular-nums">
@@ -191,11 +191,11 @@ export const GuruDashboard: React.FC<GuruDashboardProps> = ({
             {mySchedule.map((jadwal) => (
               <div
                 key={jadwal.id}
-                className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white transition-colors flex flex-col justify-between gap-4"
+                className="p-4 rounded-xl border border-slate-200 hover:border-emerald-400 bg-white transition-colors flex flex-col justify-between gap-4"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-blue-700">{jadwal.kelas}</span>
+                    <span className="font-bold text-emerald-700">{jadwal.kelas}</span>
                     <span className="text-slate-500 font-medium">
                       {jadwal.hari} · {jadwal.jam_ke}
                     </span>
@@ -213,7 +213,7 @@ export const GuruDashboard: React.FC<GuruDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenNewJournal(jadwal.id)}
-                  className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>Isi Jurnal Kelas Ini</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -265,7 +265,7 @@ export const GuruDashboard: React.FC<GuruDashboardProps> = ({
                         {formatTanggalDMY(journal.tanggal)}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-blue-700">{journal.kelas}</span>
+                      <span className="font-semibold text-emerald-700">{journal.kelas}</span>
                       <span aria-hidden="true">·</span>
                       <span className="truncate">{journal.mapel}</span>
                       <span aria-hidden="true">·</span>

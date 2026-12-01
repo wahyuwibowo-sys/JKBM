@@ -102,7 +102,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-6 text-white relative">
+        <div className="bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-700 p-6 text-white relative">
           <button
             onClick={onClose}
             className="absolute top-5 right-5 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
@@ -111,10 +111,10 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
           </button>
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center backdrop-blur-xs border border-white/20 shadow-xs">
-              <Share2 className="w-5 h-5 text-blue-100" />
+              <Share2 className="w-5 h-5 text-emerald-100" />
             </div>
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
                 Pusat Distribusi & Publikasi
               </span>
               <h3 className="text-xl font-bold leading-tight">
@@ -122,7 +122,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
               </h3>
             </div>
           </div>
-          <p className="text-xs text-blue-100/90 mt-1">
+          <p className="text-xs text-emerald-100/90 mt-1">
             Bagikan tautan resmi kepada rekan guru {schoolName} atau publikasikan web agar online 24 jam.
           </p>
 
@@ -132,7 +132,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
               onClick={() => setActiveTab('share')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
                 activeTab === 'share'
-                  ? 'bg-white text-blue-800 shadow-md'
+                  ? 'bg-white text-emerald-800 shadow-md'
                   : 'bg-white/15 text-white hover:bg-white/25'
               }`}
             >
@@ -165,7 +165,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                     Penting: Mengapa Rekan Guru Tidak Bisa Membuka Link?
                   </h4>
                   <p className="text-[11px] text-amber-800 leading-relaxed">
-                    Tautan internal Cloud Run (<code>ais-pre-...run.app</code>) secara default memerlukan izin login akun Google pemilik project. Jika rekan guru mengalami <strong>Error 403 Forbidden / Akses Ditolak</strong>, buka tab <strong className="text-blue-700 underline cursor-pointer" onClick={() => setActiveTab('deploy')}>"Solusi Link Error & Panduan Deploy"</strong> untuk langkah publikasi gratis di Vercel atau Netlify.
+                    Tautan internal Cloud Run (<code>ais-pre-...run.app</code>) secara default memerlukan izin login akun Google pemilik project. Jika rekan guru mengalami <strong>Error 403 Forbidden / Akses Ditolak</strong>, buka tab <strong className="text-emerald-700 underline cursor-pointer" onClick={() => setActiveTab('deploy')}>"Solusi Link Error & Panduan Deploy"</strong> untuk langkah publikasi gratis di Vercel atau Netlify.
                   </p>
                 </div>
               </div>
@@ -174,14 +174,14 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Globe className="w-4 h-4 text-blue-600" />
+                    <Globe className="w-4 h-4 text-emerald-600" />
                     Tautan Web Aplikasi Saat Ini
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                     Aktif
                   </span>
                 </label>
-                <div className="flex items-center gap-2 p-2 rounded-2xl bg-slate-50 border-2 border-blue-200 focus-within:border-blue-500 transition-all">
+                <div className="flex items-center gap-2 p-2 rounded-2xl bg-slate-50 border-2 border-emerald-200 focus-within:border-emerald-500 transition-all">
                   <input
                     type="text"
                     readOnly
@@ -194,7 +194,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                     className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 transition-all shadow-xs ${
                       copiedLink
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white active:scale-95'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95'
                     }`}
                   >
                     {copiedLink ? (
@@ -245,7 +245,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                   </label>
                   <button
                     onClick={handleCopyText}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                    className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
                   >
                     {copiedText ? (
                       <>
@@ -276,7 +276,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                   />
                 </div>
                 <div className="space-y-1 text-center sm:text-left">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-100/60 px-2 py-0.5 rounded-md">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/60 px-2 py-0.5 rounded-md">
                     <QrCode className="w-3 h-3" /> Scan Langsung via Smartphone
                   </span>
                   <h5 className="text-xs font-bold text-slate-800">
@@ -303,9 +303,9 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
               </div>
 
               {/* Pilihan 1: Deploy Gratis ke Vercel (Rekomendasi Utama) */}
-              <div className="p-5 rounded-2xl bg-gradient-to-br from-blue-50/50 to-indigo-50/50 border-2 border-blue-300 space-y-3">
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/50 to-teal-50/50 border-2 border-emerald-300 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold text-[10px] tracking-wide uppercase">
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-600 text-white font-bold text-[10px] tracking-wide uppercase">
                     Paling Direkomendasikan
                   </span>
                   <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
@@ -313,14 +313,14 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                   </span>
                 </div>
                 <h4 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Rocket className="w-5 h-5 text-blue-600" />
+                  <Rocket className="w-5 h-5 text-emerald-600" />
                   Opsi 1: Deploy ke Vercel (Aktif 24 Jam Nonstop)
                 </h4>
                 <p className="text-xs text-slate-600">
                   Aplikasi ini sudah dilengkapi berkas <code>vercel.json</code> siap pakai. Hasilnya berupa link publik cepat seperti <code>https://ejurnal-smkn1sidayu.vercel.app</code> yang bisa dibuka kapan saja di HP/laptop seluruh guru tanpa perlu akun Google Cloud.
                 </p>
 
-                <div className="bg-white p-3.5 rounded-xl border border-blue-200 text-xs text-slate-700 space-y-2">
+                <div className="bg-white p-3.5 rounded-xl border border-emerald-200 text-xs text-slate-700 space-y-2">
                   <div className="font-bold text-slate-800">Langkah Cepat (2 Menit):</div>
                   <ol className="list-decimal list-inside space-y-1.5 text-xs text-slate-600 leading-relaxed">
                     <li>
@@ -332,7 +332,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                         href="https://vercel.com"
                         target="_blank"
                         rel="noreferrer"
-                        className="text-blue-600 underline font-semibold inline-flex items-center gap-0.5"
+                        className="text-emerald-600 underline font-semibold inline-flex items-center gap-0.5"
                       >
                         vercel.com <ExternalLink className="w-3 h-3" />
                       </a>{' '}
@@ -384,7 +384,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                 </p>
                 <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1.5">
                   <ol className="list-decimal list-inside space-y-1 text-xs text-slate-600">
-                    <li>Ketik perintah di terminal: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-blue-700">npm run build</code></li>
+                    <li>Ketik perintah di terminal: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-emerald-700">npm run build</code></li>
                     <li>Buka <a href="https://app.netlify.com/drop" target="_blank" rel="noreferrer" className="text-teal-700 underline font-semibold">app.netlify.com/drop</a></li>
                     <li>Tarik dan lepas (drag &amp; drop) folder <code>dist</code> ke browser. Website langsung online seketika!</li>
                   </ol>

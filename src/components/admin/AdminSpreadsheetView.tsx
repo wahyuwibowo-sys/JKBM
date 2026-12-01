@@ -209,13 +209,13 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
               : statusMsg.type === 'error'
               ? 'bg-rose-50 text-rose-800 border border-rose-200'
-              : 'bg-blue-50 text-blue-800 border border-blue-200'
+              : 'bg-teal-50 text-teal-800 border border-teal-200'
           }`}
         >
           <div className="flex items-center gap-2">
             {statusMsg.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
             {statusMsg.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
-            {statusMsg.type === 'info' && <RefreshCw className="w-4 h-4 text-blue-600 shrink-0 animate-spin" />}
+            {statusMsg.type === 'info' && <RefreshCw className="w-4 h-4 text-teal-600 shrink-0 animate-spin" />}
             <span>{statusMsg.text}</span>
           </div>
           <button onClick={() => setStatusMsg(null)} className="text-slate-400 hover:text-slate-600">
@@ -228,7 +228,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
             <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <Cloud className="w-4 h-4 text-blue-600" />
+              <Cloud className="w-4 h-4 text-emerald-600" />
               <span>Otentikasi Google Workspace (Drive &amp; Spreadsheets API)</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -253,7 +253,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
               <button
                 onClick={handleGoogleSignIn}
                 disabled={isSigningIn}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 hover:border-blue-500 bg-white shadow-xs text-xs font-bold text-slate-700 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 hover:border-emerald-500 bg-white shadow-xs text-xs font-bold text-slate-700 transition-all cursor-pointer"
               >
                 <span>{isSigningIn ? 'Menghubungkan...' : 'Sign in with Google'}</span>
               </button>
@@ -275,7 +275,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
               href={`https://docs.google.com/spreadsheets/d/${currentSheetId}/edit`}
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition-colors flex items-center gap-1.5"
             >
               <ExternalLink className="w-4 h-4" />
               <span>Buka di Google Sheets ↗</span>
@@ -286,7 +286,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
 
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
         <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-          <Link2 className="w-4 h-4 text-blue-600" />
+          <Link2 className="w-4 h-4 text-emerald-600" />
           <span>Pengaturan Spreadsheet ID &amp; Google Apps Script Web App</span>
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -299,7 +299,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
               value={spreadsheetInput}
               onChange={(e) => setSpreadsheetInput(e.target.value)}
               placeholder="Contoh: 1aBcDeFgHiJkLmNoPqRsTuVwXyZ"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
             />
           </div>
           <div>
@@ -311,7 +311,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
               value={gasUrl}
               onChange={(e) => setGasUrl(e.target.value)}
               placeholder="https://script.google.com/macros/s/.../exec"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
             />
           </div>
         </div>
@@ -368,7 +368,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
                     <td className="p-3 font-bold text-slate-800">{j.id}</td>
                     <td className="p-3">{formatTanggalDMY(j.tanggal)}</td>
                     <td className="p-3 font-sans text-xs">{j.guru_nama}</td>
-                    <td className="p-3 text-blue-700 font-bold">{j.kelas}</td>
+                    <td className="p-3 text-emerald-700 font-bold">{j.kelas}</td>
                     <td className="p-3 font-sans text-xs">{j.materi}</td>
                     <td className="p-3">
                       <span className="font-sans px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100">
@@ -396,11 +396,11 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
                 {users.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50">
                     <td className="p-3 text-center font-bold text-slate-900">{u.kode_guru ? `#${u.kode_guru}` : '-'}</td>
-                    <td className="p-3 text-blue-700">{u.username}</td>
+                    <td className="p-3 text-emerald-700">{u.username}</td>
                     <td className="p-3 font-sans font-semibold text-slate-900">{u.nama}</td>
                     <td className="p-3 uppercase">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        u.role === 'kepsek' ? 'bg-purple-100 text-purple-800' : u.role === 'admin' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+                        u.role === 'kepsek' ? 'bg-purple-100 text-purple-800' : u.role === 'admin' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
                       }`}>
                         {u.role}
                       </span>
@@ -453,7 +453,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
                     <td className="p-3 font-bold">{k.id}</td>
                     <td className="p-3 font-sans font-bold text-slate-900">{k.nama}</td>
                     <td className="p-3">{k.tingkat}</td>
-                    <td className="p-3 text-blue-700 font-bold">{k.jurusan}</td>
+                    <td className="p-3 text-emerald-700 font-bold">{k.jurusan}</td>
                     <td className="p-3">{k.jumlah_siswa} Siswa</td>
                   </tr>
                 ))}
@@ -479,7 +479,7 @@ export const AdminSpreadsheetView: React.FC<AdminSpreadsheetViewProps> = ({
                     <td className="p-3 font-bold text-amber-900">{j.hari}</td>
                     <td className="p-3">{j.jam_ke}</td>
                     <td className="p-3 font-sans text-xs">{j.guru_nama}</td>
-                    <td className="p-3 text-blue-700 font-bold">{j.kelas}</td>
+                    <td className="p-3 text-emerald-700 font-bold">{j.kelas}</td>
                     <td className="p-3 font-sans text-xs">{j.mapel_nama} ({j.mapel_kode})</td>
                   </tr>
                 ))}
