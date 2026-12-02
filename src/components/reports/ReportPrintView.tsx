@@ -78,7 +78,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
   );
   const [filterMapel, setFilterMapel] = useState<string>('SEMUA');
   const [filterKelas, setFilterKelas] = useState<string>('SEMUA');
-  const [filterBulan, setFilterBulan] = useState<string>('10');
+  const [filterBulan, setFilterBulan] = useState<string>('SEMUA');
   const [filterSemester, setFilterSemester] = useState<string>('Ganjil');
   const [isVerificationOpen, setIsVerificationOpen] = useState<boolean>(false);
   const [verificationJournal, setVerificationJournal] = useState<JurnalPembelajaran | null>(null);
@@ -147,6 +147,15 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
     selectedSingleJournalId === 'ALL'
       ? filteredJournals
       : filteredJournals.filter((j) => j.id === selectedSingleJournalId);
+
+  React.useEffect(() => {
+    if (
+      selectedSingleJournalId !== 'ALL' &&
+      !filteredJournals.some((j) => j.id === selectedSingleJournalId)
+    ) {
+      setSelectedSingleJournalId('ALL');
+    }
+  }, [filteredJournals, selectedSingleJournalId]);
 
   // Generates PDF filename conforming to: ejurnal_waktu(tahun-bulan-tgl)_kelas_nama guru
   const generatePdfFileName = () => {

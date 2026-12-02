@@ -4,6 +4,7 @@ import {
   getPhotoFromIndexedDB,
   findPhotoForJurnalInIndexedDB,
   cacheDataUrlToIndexedDB,
+  backfillIdbPhotoToCloud,
 } from '../../services/photoStorageService';
 import {
   getJurnalPhotoFromFirebase,
@@ -89,6 +90,9 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
         const localUrl = await getPhotoFromIndexedDB(src);
         if (localUrl) {
           setResolvedSafe(localUrl);
+          if (src.startsWith('idb://') && jurnalId) {
+            backfillIdbPhotoToCloud(src, jurnalId).catch(() => {});
+          }
           return;
         }
 

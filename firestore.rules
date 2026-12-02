@@ -188,9 +188,14 @@ service cloud.firestore {
         && isValidId(data.id)
         && isValidId(data.jurnal_id)
         && data.data_url is string
-        && data.data_url.size() >= 20
+        && data.data_url.size() >= 25
         && data.data_url.size() <= 350000
-        && data.data_url.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && (
+          data.data_url[0:15] == 'data:image/jpeg'
+          || data.data_url[0:14] == 'data:image/jpg'
+          || data.data_url[0:14] == 'data:image/png'
+          || data.data_url[0:15] == 'data:image/webp'
+        )
         && isValidString(data.created_at, 1, 64);
     }
 
@@ -296,7 +301,7 @@ service cloud.firestore {
     // 9. Koleksi Foto Dokumentasi Jurnal Terkompresi (/jurnal_photos/{photoId})
     match /jurnal_photos/{photoId} {
       allow get: if isValidId(photoId);
-      allow list: if resource.data.jurnal_id is string && resource.data.jurnal_id.size() > 0 && resource.data.jurnal_id.size() <= 128;
+      allow list: if resource.data.jurnal_id is string;
 
       allow create: if isValidId(photoId)
         && incoming().id == photoId
