@@ -557,7 +557,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
   const [isCompressing, setIsCompressing] = useState<boolean>(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
   const [photoProvider, setPhotoProvider] = useState<
-    'firebase' | 'gdrive_gas' | 'gdrive_oauth' | 'indexeddb' | null
+    'firebase' | 'gdrive_gas' | 'gdrive_oauth' | 'firestore' | 'indexeddb' | null
   >(null);
   const photoUploadPromiseRef = useRef<Promise<UploadPhotoResult> | null>(null);
   const uploadTokenRef = useRef<number>(0);
@@ -700,11 +700,13 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
       }
 
       let sanitizedDokumentasi = [...dokumentasi];
+      const pendingBlobBackup = previewBlobRef.current;
+
       if (photoUploadPromiseRef.current) {
         try {
           const pendingUpload = await Promise.race([
             photoUploadPromiseRef.current,
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
           ]);
           if (pendingUpload?.url) {
             sanitizedDokumentasi = [pendingUpload.url];
@@ -720,18 +722,18 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
       if (
         sanitizedDokumentasi.length > 0 &&
         (sanitizedDokumentasi[0].startsWith('data:image') ||
-          (previewBlobRef.current && sanitizedDokumentasi[0] === previewObjectUrlRef.current))
+          sanitizedDokumentasi[0].startsWith('blob:'))
       ) {
         try {
-          if (previewBlobRef.current) {
-            const fallbackUrl = await savePhotoToIndexedDB(
-              `foto_${jurnalId}_${Date.now()}`,
-              previewBlobRef.current
-            );
-            sanitizedDokumentasi = [fallbackUrl];
-          } else {
+          const fallbackSource = pendingBlobBackup
+            ? { blob: pendingBlobBackup, precompressed: true as const }
+            : sanitizedDokumentasi[0];
+          if (
+            typeof fallbackSource !== 'string' ||
+            fallbackSource.startsWith('data:image')
+          ) {
             const uploadRes = await PhotoStorageService.uploadJournalPhoto(
-              sanitizedDokumentasi[0],
+              fallbackSource,
               {
                 jurnalId,
                 guruNama: `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
@@ -741,9 +743,26 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
               }
             );
             sanitizedDokumentasi = [uploadRes.url];
+            setDokumentasi([uploadRes.url]);
+            setPhotoProvider(uploadRes.provider);
+          } else if (pendingBlobBackup) {
+            const fallbackUrl = await savePhotoToIndexedDB(
+              `foto_${jurnalId}_${Date.now()}`,
+              pendingBlobBackup
+            );
+            sanitizedDokumentasi = [fallbackUrl];
           }
         } catch (err) {
           console.warn('Sanitasi upload foto eviden:', err);
+          if (pendingBlobBackup) {
+            const fallbackUrl = await savePhotoToIndexedDB(
+              `foto_${jurnalId}_${Date.now()}`,
+              pendingBlobBackup
+            );
+            sanitizedDokumentasi = [fallbackUrl];
+          } else {
+            sanitizedDokumentasi = [];
+          }
         }
       }
 
@@ -1663,7 +1682,11 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
                           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                           <span>
                             Foto siap dilampirkan
-                            {photoProvider === 'indexeddb' ? ' (tersimpan di perangkat)' : ''}
+                            {photoProvider === 'indexeddb'
+                              ? ' (tersimpan di perangkat)'
+                              : photoProvider === 'firestore' || photoProvider === 'firebase' || photoProvider === 'gdrive_gas' || photoProvider === 'gdrive_oauth'
+                              ? ' (tersimpan di cloud)'
+                              : ''}
                           </span>
                         </>
                       )}

@@ -182,6 +182,18 @@ service cloud.firestore {
         && isValidOptionalString(data, '_updatedAt', 64);
     }
 
+    function isValidJurnalPhoto(data) {
+      return data.keys().hasAll(['id', 'jurnal_id', 'data_url', 'created_at'])
+        && data.keys().hasOnly(['id', 'jurnal_id', 'data_url', 'created_at'])
+        && isValidId(data.id)
+        && isValidId(data.jurnal_id)
+        && data.data_url is string
+        && data.data_url.size() >= 20
+        && data.data_url.size() <= 350000
+        && data.data_url.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && isValidString(data.created_at, 1, 64);
+    }
+
     // 3. Koleksi Jurnal KBM Guru SMKN 1 Sidayu
     match /jurnals/{jurnalId} {
       allow get: if isValidId(jurnalId);
@@ -279,6 +291,24 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidId(cptpId);
+    }
+
+    // 9. Koleksi Foto Dokumentasi Jurnal Terkompresi (/jurnal_photos/{photoId})
+    match /jurnal_photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if resource.data.jurnal_id is string && resource.data.jurnal_id.size() > 0 && resource.data.jurnal_id.size() <= 128;
+
+      allow create: if isValidId(photoId)
+        && incoming().id == photoId
+        && isValidJurnalPhoto(incoming());
+
+      allow update: if isValidId(photoId)
+        && incoming().id == existing().id
+        && incoming().jurnal_id == existing().jurnal_id
+        && isValidJurnalPhoto(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['data_url', 'created_at']);
+
+      allow delete: if isValidId(photoId);
     }
   }
 }

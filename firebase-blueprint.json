@@ -308,12 +308,46 @@
         }
       },
       "required": ["id", "mapel_kode", "fase", "elemen", "cp", "tp", "atp"]
+    },
+    "JurnalPhoto": {
+      "title": "JurnalPhoto",
+      "description": "Lampiran foto dokumentasi terkompresi milik jurnal KBM agar dapat diakses lintas perangkat dan tetap utuh setelah validasi Kepala Sekolah",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik foto dokumentasi (e.g. foto_JRN-...)",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jurnal_id": {
+          "type": "string",
+          "description": "ID jurnal terkait",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "data_url": {
+          "type": "string",
+          "description": "Data URL JPEG terkompresi (maks ~350 KB)",
+          "maxLength": 350000
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "jurnal_id", "data_url", "created_at"]
     }
   },
   "firestore": {
     "/jurnals/{jurnalId}": {
       "schema": { "$ref": "#/entities/JurnalPembelajaran" },
       "description": "Koleksi data seluruh jurnal KBM guru SMKN 1 Sidayu"
+    },
+    "/jurnal_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/JurnalPhoto" },
+      "description": "Koleksi foto dokumentasi pembelajaran terkompresi untuk sinkronisasi lintas perangkat Guru dan Kepala Sekolah"
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },

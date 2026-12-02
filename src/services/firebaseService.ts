@@ -518,6 +518,7 @@ export async function deleteJurnalsFromFirebase(
 export async function deleteAllJurnalsFromFirebase(): Promise<{ deletedCount: number; error?: string }> {
   clearPendingSyncQueue();
   let totalDeleted = 0;
+  const deletedJournalIds: string[] = [];
   const CHUNK_SIZE = 400;
 
   try {
@@ -533,12 +534,16 @@ export async function deleteAllJurnalsFromFirebase(): Promise<{ deletedCount: nu
 
       const batch = writeBatch(db);
       snap.forEach((docSnap) => {
+        deletedJournalIds.push(docSnap.id);
         batch.delete(docSnap.ref);
       });
       await batch.commit();
       totalDeleted += snap.size;
 
       if (snap.size < CHUNK_SIZE) break;
+    }
+    if (deletedJournalIds.length > 0) {
+      deleteJurnalPhotosFromFirebase(deletedJournalIds).catch(() => {});
     }
     return { deletedCount: totalDeleted };
   } catch (error) {
@@ -839,6 +844,31 @@ function buildScopedJournalQuery(_scope: JournalScope): Query<DocumentData> {
   );
 }
 
+export function pickPreservedDokumentasi(
+  preferred?: string[],
+  fallback?: string[]
+): string[] {
+  const clean = (arr?: string[]): string[] =>
+    Array.isArray(arr)
+      ? arr
+          .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
+          .filter((d) => !d.startsWith('data:image') && !d.startsWith('blob:'))
+          .slice(0, 5)
+      : [];
+
+  const pref = clean(preferred);
+  const fall = clean(fallback);
+  if (pref.length === 0) return fall;
+  if (fall.length === 0) return pref;
+
+  const isCrossDeviceRef = (u: string) =>
+    u.startsWith('https://') || u.startsWith('http://') || u.startsWith('fs://');
+  if (!pref.some(isCrossDeviceRef) && fall.some(isCrossDeviceRef)) {
+    return fall;
+  }
+  return pref;
+}
+
 function mergeCloudAndLocalJournals(
   localJournals: JurnalPembelajaran[],
   cloudJournals: JurnalPembelajaran[],
@@ -891,6 +921,10 @@ function mergeCloudAndLocalJournals(
     if (cj.id in pendingQueue) {
       const cloudNewerSubmission = cloudTs > localTs && cj.status === localExisting.status;
       if (!cloudNewerSubmission) {
+        mergedMap.set(cj.id, {
+          ...localExisting,
+          dokumentasi: pickPreservedDokumentasi(localExisting.dokumentasi, cj.dokumentasi),
+        });
         continue;
       }
     }
@@ -902,6 +936,10 @@ function mergeCloudAndLocalJournals(
     // Preserve local Kepala Sekolah validation against stale unvalidated cloud records
     // unless a teacher re-submitted the journal with a strictly newer timestamp.
     if (localIsValidated && cloudIsUnvalidated && cloudTs <= localTs) {
+      mergedMap.set(cj.id, {
+        ...localExisting,
+        dokumentasi: pickPreservedDokumentasi(localExisting.dokumentasi, cj.dokumentasi),
+      });
       continue;
     }
 
@@ -914,7 +952,15 @@ function mergeCloudAndLocalJournals(
       cloudTs > localTs ||
       (cloudTs === localTs && cloudSyncedTs > localSyncedTs)
     ) {
-      mergedMap.set(cj.id, cj);
+      mergedMap.set(cj.id, {
+        ...cj,
+        dokumentasi: pickPreservedDokumentasi(cj.dokumentasi, localExisting.dokumentasi),
+      });
+    } else {
+      mergedMap.set(cj.id, {
+        ...localExisting,
+        dokumentasi: pickPreservedDokumentasi(localExisting.dokumentasi, cj.dokumentasi),
+      });
     }
   }
 
@@ -1487,6 +1533,140 @@ export async function fetchCredentialFromFirebase(
       } catch {}
     }
     return null;
+  }
+}
+
+// =====================================================================
+// FOTO DOKUMENTASI TERKOMPRESI (/jurnal_photos/{photoId}) CLOUD SYNC
+// =====================================================================
+
+export interface JurnalPhotoDoc {
+  id: string;
+  jurnal_id: string;
+  data_url: string;
+  created_at: string;
+}
+
+const VALID_PHOTO_DATA_URL_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,/i;
+
+export async function syncJurnalPhotoToFirebase(
+  photoId: string,
+  jurnalId: string,
+  dataUrl: string
+): Promise<boolean> {
+  if (!photoId || !jurnalId || !dataUrl) return false;
+  if (!VALID_PHOTO_DATA_URL_REGEX.test(dataUrl) || dataUrl.length < 20 || dataUrl.length > 350000) {
+    return false;
+  }
+
+  const cleanPhotoId = clampString(photoId.replace(/^fs:\/\//, ''), 128).replace(/[^a-zA-Z0-9_\-]/g, '-');
+  const cleanJurnalId = clampString(jurnalId, 128).replace(/[^a-zA-Z0-9_\-]/g, '-');
+  if (!cleanPhotoId || !cleanJurnalId) return false;
+
+  const payload: JurnalPhotoDoc = {
+    id: cleanPhotoId,
+    jurnal_id: cleanJurnalId,
+    data_url: dataUrl,
+    created_at: new Date().toISOString(),
+  };
+
+  const path = `jurnal_photos/${cleanPhotoId}`;
+  try {
+    await setDoc(doc(db, 'jurnal_photos', cleanPhotoId), payload, { merge: true });
+    return true;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+      try {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+}
+
+export async function getJurnalPhotoFromFirebase(photoIdOrUrl: string): Promise<string | null> {
+  if (!photoIdOrUrl) return null;
+  const rawId = photoIdOrUrl.replace(/^fs:\/\//, '').replace(/^idb:\/\//, '');
+  const cleanPhotoId = clampString(rawId, 128).replace(/[^a-zA-Z0-9_\-]/g, '-');
+  if (!cleanPhotoId) return null;
+
+  const path = `jurnal_photos/${cleanPhotoId}`;
+  try {
+    const snap = await getDoc(doc(db, 'jurnal_photos', cleanPhotoId));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Partial<JurnalPhotoDoc>;
+    if (typeof data?.data_url === 'string' && VALID_PHOTO_DATA_URL_REGEX.test(data.data_url)) {
+      return data.data_url;
+    }
+    return null;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch {}
+    }
+    return null;
+  }
+}
+
+export async function findJurnalPhotoByJurnalIdInFirebase(jurnalId: string): Promise<string | null> {
+  if (!jurnalId) return null;
+  const cleanJurnalId = clampString(jurnalId, 128).replace(/[^a-zA-Z0-9_\-]/g, '-');
+  if (!cleanJurnalId) return null;
+
+  const path = 'jurnal_photos';
+  try {
+    const q = query(
+      collection(db, path),
+      where('jurnal_id', '==', cleanJurnalId),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const data = snap.docs[0].data() as Partial<JurnalPhotoDoc>;
+    if (typeof data?.data_url === 'string' && VALID_PHOTO_DATA_URL_REGEX.test(data.data_url)) {
+      return data.data_url;
+    }
+    return null;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch {}
+    }
+    return null;
+  }
+}
+
+export async function deleteJurnalPhotosFromFirebase(jurnalIds: string[]): Promise<void> {
+  if (!jurnalIds || jurnalIds.length === 0) return;
+  const cleanIds = Array.from(
+    new Set(
+      jurnalIds
+        .map((id) => clampString(id, 128).replace(/[^a-zA-Z0-9_\-]/g, '-'))
+        .filter(Boolean)
+    )
+  );
+  if (cleanIds.length === 0) return;
+
+  for (const jid of cleanIds) {
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'jurnal_photos'), where('jurnal_id', '==', jid), limit(10))
+      );
+      if (!snap.empty) {
+        const batch = writeBatch(db);
+        snap.forEach((docSnap) => batch.delete(docSnap.ref));
+        await batch.commit();
+      }
+    } catch {
+      // Best-effort cleanup
+    }
   }
 }
 

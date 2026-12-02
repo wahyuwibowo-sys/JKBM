@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Image as ImageIcon } from 'lucide-react';
 import {
   getPhotoFromIndexedDB,
   findPhotoForJurnalInIndexedDB,
+  cacheDataUrlToIndexedDB,
 } from '../../services/photoStorageService';
+import {
+  getJurnalPhotoFromFirebase,
+  findJurnalPhotoByJurnalIdInFirebase,
+} from '../../services/firebaseService';
 
 interface ResolvedPhotoImgProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   src: string;
@@ -29,13 +35,17 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
   onError,
   ...rest
 }) => {
-  const [resolvedSrc, setResolvedSrc] = useState<string>(src.startsWith('idb://') ? '' : src);
+  const isCustomRef = Boolean(src && (src.startsWith('idb://') || src.startsWith('fs://')));
+  const [resolvedSrc, setResolvedSrc] = useState<string>(isCustomRef ? '' : src);
+  const [isLoading, setIsLoading] = useState<boolean>(isCustomRef);
+  const [hasFailed, setHasFailed] = useState<boolean>(false);
   const fallbackAttemptRef = useRef<number>(0);
   const createdObjectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
     fallbackAttemptRef.current = 0;
+    setHasFailed(false);
 
     if (createdObjectUrlRef.current) {
       URL.revokeObjectURL(createdObjectUrlRef.current);
@@ -44,32 +54,73 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
 
     if (!src) {
       setResolvedSrc('');
+      setIsLoading(false);
       return;
     }
 
-    if (src.startsWith('idb://')) {
-      getPhotoFromIndexedDB(src).then((url) => {
-        if (!active) {
-          if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+    const setResolvedSafe = (url: string) => {
+      if (!active) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+        return;
+      }
+      if (url.startsWith('blob:')) {
+        createdObjectUrlRef.current = url;
+      }
+      setResolvedSrc(url);
+      setIsLoading(false);
+      setHasFailed(false);
+    };
+
+    const tryCacheAndResolveDataUrl = async (photoKey: string, dataUrl: string) => {
+      const blobUrl = await cacheDataUrlToIndexedDB(photoKey, dataUrl);
+      if (blobUrl) {
+        setResolvedSafe(blobUrl);
+      } else {
+        setResolvedSafe(dataUrl);
+      }
+    };
+
+    if (src.startsWith('idb://') || src.startsWith('fs://')) {
+      setResolvedSrc('');
+      setIsLoading(true);
+
+      (async () => {
+        // 1. Cek cache lokal IndexedDB (instan 0ms, berfungsi offline & setelah cetak)
+        const localUrl = await getPhotoFromIndexedDB(src);
+        if (localUrl) {
+          setResolvedSafe(localUrl);
           return;
         }
-        if (url) {
-          if (url.startsWith('blob:')) createdObjectUrlRef.current = url;
-          setResolvedSrc(url);
-        } else if (jurnalId) {
-          findPhotoForJurnalInIndexedDB(jurnalId).then((recovered) => {
-            if (!active) {
-              if (recovered && recovered.startsWith('blob:')) URL.revokeObjectURL(recovered);
-              return;
-            }
-            if (recovered) {
-              if (recovered.startsWith('blob:')) createdObjectUrlRef.current = recovered;
-              setResolvedSrc(recovered);
-            }
-          });
+
+        // 2. Ambil dari Firestore /jurnal_photos/{photoId} (lintas perangkat Guru -> Kepsek)
+        const cloudByPhotoId = await getJurnalPhotoFromFirebase(src);
+        if (cloudByPhotoId) {
+          await tryCacheAndResolveDataUrl(src, cloudByPhotoId);
+          return;
         }
-      });
+
+        // 3. Fallback cari berdasarkan jurnalId di IndexedDB lokal lalu Firestore
+        if (jurnalId) {
+          const idbRecovered = await findPhotoForJurnalInIndexedDB(jurnalId);
+          if (idbRecovered) {
+            setResolvedSafe(idbRecovered);
+            return;
+          }
+
+          const cloudByJurnalId = await findJurnalPhotoByJurnalIdInFirebase(jurnalId);
+          if (cloudByJurnalId) {
+            await tryCacheAndResolveDataUrl(src, cloudByJurnalId);
+            return;
+          }
+        }
+
+        if (active) {
+          setIsLoading(false);
+          setHasFailed(true);
+        }
+      })();
     } else {
+      setIsLoading(false);
       setResolvedSrc(src);
     }
 
@@ -83,38 +134,76 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
   }, [src, jurnalId]);
 
   const handleImgError = async (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-    // 1. Jika URL Google Drive gagal dimuat, coba endpoint alternatif Drive
+    // 1. Jika URL Google Drive gagal dimuat, coba endpoint alternatif Drive secara berurutan
     const driveId = extractGoogleDriveFileId(src);
     if (driveId) {
       const candidates = [
         `https://drive.google.com/thumbnail?id=${driveId}&sz=w1200`,
         `https://lh3.googleusercontent.com/d/${driveId}`,
         `https://drive.google.com/uc?export=view&id=${driveId}`,
-      ].filter((u) => u !== resolvedSrc);
+      ];
 
-      if (fallbackAttemptRef.current < candidates.length) {
+      while (fallbackAttemptRef.current < candidates.length) {
         const nextUrl = candidates[fallbackAttemptRef.current];
         fallbackAttemptRef.current += 1;
-        setResolvedSrc(nextUrl);
-        return;
+        if (nextUrl !== resolvedSrc) {
+          setResolvedSrc(nextUrl);
+          return;
+        }
       }
     }
 
-    // 2. Jika blob: URL lama kedaluwarsa, pulihkan dari IndexedDB berdasar jurnalId
-    if ((src.startsWith('blob:') || resolvedSrc.startsWith('blob:')) && jurnalId && fallbackAttemptRef.current === 0) {
+    // 2. Pulihkan dari IndexedDB atau Firestore /jurnal_photos berdasarkan jurnalId
+    if (jurnalId && fallbackAttemptRef.current < 99) {
       fallbackAttemptRef.current = 99;
-      const recovered = await findPhotoForJurnalInIndexedDB(jurnalId);
-      if (recovered) {
-        if (recovered.startsWith('blob:')) createdObjectUrlRef.current = recovered;
-        setResolvedSrc(recovered);
+      const recoveredIdb = await findPhotoForJurnalInIndexedDB(jurnalId);
+      if (recoveredIdb) {
+        if (recoveredIdb.startsWith('blob:')) createdObjectUrlRef.current = recoveredIdb;
+        setResolvedSrc(recoveredIdb);
+        return;
+      }
+
+      const recoveredCloud = await findJurnalPhotoByJurnalIdInFirebase(jurnalId);
+      if (recoveredCloud) {
+        const photoKey = src.startsWith('fs://') || src.startsWith('idb://') ? src : `foto_${jurnalId}_cloud`;
+        const cachedBlobUrl = await cacheDataUrlToIndexedDB(photoKey, recoveredCloud);
+        if (cachedBlobUrl) {
+          createdObjectUrlRef.current = cachedBlobUrl;
+          setResolvedSrc(cachedBlobUrl);
+        } else {
+          setResolvedSrc(recoveredCloud);
+        }
         return;
       }
     }
 
+    setHasFailed(true);
     if (onError) onError(e);
   };
 
   if (!resolvedSrc) {
+    if (isLoading) {
+      return (
+        <div
+          className={`flex flex-col items-center justify-center bg-slate-50 text-slate-400 text-[10px] font-medium p-2 ${className || ''}`}
+          style={style}
+        >
+          <ImageIcon className="w-4 h-4 mb-1 opacity-60 animate-pulse" />
+          <span>Memuat foto...</span>
+        </div>
+      );
+    }
+    if (hasFailed) {
+      return (
+        <div
+          className={`flex flex-col items-center justify-center bg-slate-50 text-slate-400 text-[10px] font-medium p-2 border border-dashed border-slate-200 rounded ${className || ''}`}
+          style={style}
+        >
+          <ImageIcon className="w-4 h-4 mb-1 opacity-60" />
+          <span>Foto dokumentasi tidak tersedia</span>
+        </div>
+      );
+    }
     return null;
   }
 

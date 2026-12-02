@@ -7,6 +7,7 @@ import {
   CompressedImageResult,
   blobToDataUrl,
 } from '../utils/imageCompressor';
+import { syncJurnalPhotoToFirebase } from './firebaseService';
 
 const SESSION_FB_BLOCKED_KEY = 'ejurnal_fb_storage_blocked_until';
 const SESSION_GAS_BLOCKED_KEY = 'ejurnal_gas_photo_blocked_until';
@@ -69,7 +70,7 @@ export async function savePhotoToIndexedDB(id: string, blob: Blob): Promise<stri
 
 export async function getPhotoFromIndexedDB(idOrUrl: string): Promise<string | null> {
   try {
-    const cleanId = idOrUrl.startsWith('idb://') ? idOrUrl.slice(6) : idOrUrl;
+    const cleanId = idOrUrl.replace(/^(idb|fs):\/\//, '');
     const db = await openPhotoDB();
     return new Promise((resolve) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
@@ -115,7 +116,7 @@ export async function findPhotoForJurnalInIndexedDB(jurnalId: string): Promise<s
   }
 }
 
-function base64ToBlob(base64: string, mimeType = 'image/jpeg'): Blob {
+export function base64ToBlob(base64: string, mimeType = 'image/jpeg'): Blob {
   let clean = base64;
   if (clean.includes(',')) {
     const parts = clean.split(',');
@@ -132,9 +133,20 @@ function base64ToBlob(base64: string, mimeType = 'image/jpeg'): Blob {
   return new Blob([buffer], { type: mimeType });
 }
 
+export async function cacheDataUrlToIndexedDB(photoId: string, dataUrl: string): Promise<string | null> {
+  try {
+    const cleanId = photoId.replace(/^(fs|idb):\/\//, '');
+    const blob = base64ToBlob(dataUrl);
+    await savePhotoToIndexedDB(cleanId, blob);
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
 export interface UploadPhotoResult {
   url: string;
-  provider: 'firebase' | 'gdrive_gas' | 'gdrive_oauth' | 'indexeddb';
+  provider: 'firebase' | 'gdrive_gas' | 'gdrive_oauth' | 'firestore' | 'indexeddb';
   fileName: string;
 }
 
@@ -355,33 +367,39 @@ export class PhotoStorageService {
     const safeGuru = (metadata.guruNama || 'GURU')
       .replace(/[^a-zA-Z0-9]/g, '_')
       .substring(0, 20);
+    const cleanJurnalId = (metadata.jurnalId || 'JRN').replace(/[^a-zA-Z0-9_\-]/g, '-');
+    const photoId = `foto_${cleanJurnalId}_${Date.now()}`;
     const timeKey = Date.now().toString(36).toUpperCase();
-    const fileName = `EVIDEN_${metadata.jurnalId || 'JRN'}_${safeGuru}_${timeKey}.jpg`;
+    const fileName = `EVIDEN_${cleanJurnalId}_${safeGuru}_${timeKey}.jpg`;
 
-    // 1. Firebase Storage Direct REST (1 HTTP call, timeout 2.5s, tanpa retry loop lambat)
-    const fbUrl = await uploadToFirebaseStorageFast(blob, fileName, 2500);
+    // Simpan salinan lokal di IndexedDB agar perangkat ini selalu punya cache instan meski offline / gambar Drive terblokir
+    savePhotoToIndexedDB(photoId, blob).catch(() => {});
+
+    // 1. Firebase Storage Direct REST (1 HTTP call, timeout 2s)
+    const fbUrl = await uploadToFirebaseStorageFast(blob, fileName, 2000);
     if (fbUrl) {
       return { url: fbUrl, provider: 'firebase', fileName };
     }
 
-    // 2. Google Drive OAuth Direct Binary Upload (jika token OAuth tersedia, tanpa Base64!)
+    // 2. Google Drive OAuth Direct Binary Upload (jika token OAuth tersedia)
     const driveOAuthUrl = await uploadToGoogleDriveOAuthFast(
       blob,
       fileName,
       metadata.guruNama || '',
-      4500
+      3500
     );
     if (driveOAuthUrl) {
       return { url: driveOAuthUrl, provider: 'gdrive_oauth', fileName };
     }
 
-    // 3. Google Drive via Google Apps Script Web App (konversi Base64 lazy hanya jika GAS aktif)
+    // 3. Google Drive via Google Apps Script Web App
     if (!isSessionFlagActive(SESSION_GAS_BLOCKED_KEY)) {
       try {
         const config = StorageService.getConfig();
         const webAppUrl = config.gas_web_app_url;
         if (webAppUrl && webAppUrl.startsWith('http')) {
           const base64ForGas = cachedDataUrl || (await blobToDataUrl(blob));
+          cachedDataUrl = base64ForGas;
           const gasRes = await GasService.uploadPhoto(
             webAppUrl,
             {
@@ -390,7 +408,7 @@ export class PhotoStorageService {
               jurnalId: metadata.jurnalId,
               guruNama: metadata.guruNama,
             },
-            4500
+            5000
           );
 
           if (gasRes && gasRes.status === 'success' && (gasRes.url || gasRes.driveUrl)) {
@@ -411,8 +429,39 @@ export class PhotoStorageService {
       }
     }
 
-    // 4. Fallback cepat IndexedDB (lokal kapasitas besar tanpa memblokir simpan jurnal)
-    const photoId = `foto_${metadata.jurnalId || 'jrn'}_${Date.now()}`;
+    // 4. Cloud Database Firestore (/jurnal_photos/{photoId}) - Lintas Perangkat (Guru -> Kepsek -> Cetak PDF)
+    try {
+      let dataUrlForFirestore = cachedDataUrl || (await blobToDataUrl(blob));
+      if (dataUrlForFirestore.length > 340000) {
+        const tight = await compressImageToResult(blob, {
+          maxWidth: 1024,
+          maxHeight: 720,
+          quality: 0.72,
+          maxSizeBytes: 85 * 1024,
+        });
+        dataUrlForFirestore = await blobToDataUrl(tight.blob);
+        URL.revokeObjectURL(tight.objectUrl);
+        await savePhotoToIndexedDB(photoId, tight.blob).catch(() => {});
+      }
+
+      if (dataUrlForFirestore.length <= 340000) {
+        const synced = await Promise.race([
+          syncJurnalPhotoToFirebase(photoId, cleanJurnalId, dataUrlForFirestore),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 4500)),
+        ]);
+        if (synced) {
+          return {
+            url: `fs://${photoId}`,
+            provider: 'firestore',
+            fileName,
+          };
+        }
+      }
+    } catch (fsErr) {
+      console.warn('[PhotoStorage] Upload foto Firestore notice:', fsErr);
+    }
+
+    // 5. Fallback lokal IndexedDB (tetap aman di perangkat pengunggah)
     const localUrl = await savePhotoToIndexedDB(photoId, blob);
     return {
       url: localUrl,

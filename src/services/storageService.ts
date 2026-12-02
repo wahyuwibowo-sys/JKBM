@@ -42,6 +42,8 @@ import {
   fetchCredentialFromFirebase,
   getPendingCredentialSyncQueue,
   flushPendingCredentialSyncs,
+  pickPreservedDokumentasi,
+  deleteJurnalPhotosFromFirebase,
 } from './firebaseService';
 import { GasService } from './gasService';
 import { formatNip, normalizeNip } from '../utils/nipFormatter';
@@ -996,8 +998,23 @@ export class StorageService {
       if (item?.id) map.set(item.id, item);
     }
     for (const item of sourceJournals) {
-      if (item?.id && !map.has(item.id)) {
+      if (!item?.id) continue;
+      const existing = map.get(item.id);
+      if (!existing) {
         map.set(item.id, item);
+      } else {
+        const existingTs = new Date(
+          (existing as JurnalPembelajaran & { _syncedAt?: string })._syncedAt || existing.timestamp || 0
+        ).getTime();
+        const sourceTs = new Date(
+          (item as JurnalPembelajaran & { _syncedAt?: string })._syncedAt || item.timestamp || 0
+        ).getTime();
+        const primary = sourceTs >= existingTs ? item : existing;
+        const secondary = sourceTs >= existingTs ? existing : item;
+        map.set(item.id, {
+          ...primary,
+          dokumentasi: pickPreservedDokumentasi(primary.dokumentasi, secondary.dokumentasi),
+        });
       }
     }
     return Array.from(map.values());
@@ -1028,8 +1045,15 @@ export class StorageService {
         list[idx].supervisi_deep_learning ||
         generateAutoSupervisiDeepLearning(list[idx]);
 
+      const sourceMatch = sourceJournals?.find((s) => s.id === jurnalId);
+      const preservedDokumentasi = pickPreservedDokumentasi(
+        list[idx].dokumentasi,
+        sourceMatch?.dokumentasi
+      );
+
       list[idx] = {
         ...list[idx],
+        dokumentasi: preservedDokumentasi,
         status,
         catatan_supervisi: catatanSupervisi,
         supervisi_deep_learning: resolvedSupervisiDL,
@@ -1059,6 +1083,9 @@ export class StorageService {
     try {
       const list = this.mergeSourceJournals(this.getJurnalList(), sourceJournals);
       const idSet = new Set(jurnalIds);
+      const sourceMap = new Map<string, JurnalPembelajaran>(
+        (sourceJournals || []).filter((s) => Boolean(s?.id)).map((s) => [s.id, s])
+      );
       const updatedItems: JurnalPembelajaran[] = [];
       const now = new Date();
       const nowIso = now.toISOString();
@@ -1071,8 +1098,14 @@ export class StorageService {
             list[i].supervisi_deep_learning ||
             generateAutoSupervisiDeepLearning(list[i]);
 
+          const preservedDokumentasi = pickPreservedDokumentasi(
+            list[i].dokumentasi,
+            sourceMap.get(list[i].id)?.dokumentasi
+          );
+
           list[i] = {
             ...list[i],
+            dokumentasi: preservedDokumentasi,
             status,
             catatan_supervisi:
               catatanSupervisi ||
@@ -1112,6 +1145,9 @@ export class StorageService {
     try {
       const list = this.mergeSourceJournals(this.getJurnalList(), sourceJournals);
       const idSet = new Set(jurnalIds);
+      const sourceMap = new Map<string, JurnalPembelajaran>(
+        (sourceJournals || []).filter((s) => Boolean(s?.id)).map((s) => [s.id, s])
+      );
       const updatedItems: JurnalPembelajaran[] = [];
       const now = new Date();
       const nowIso = now.toISOString();
@@ -1120,8 +1156,13 @@ export class StorageService {
       for (let i = 0; i < list.length; i++) {
         if (idSet.has(list[i].id)) {
           const payload = generateAutoSupervisiPayload(list[i], updatedItems.length);
+          const preservedDokumentasi = pickPreservedDokumentasi(
+            list[i].dokumentasi,
+            sourceMap.get(list[i].id)?.dokumentasi
+          );
           list[i] = {
             ...list[i],
+            dokumentasi: preservedDokumentasi,
             status: 'Disetujui',
             catatan_supervisi: payload.catatan_supervisi,
             supervisi_deep_learning: payload.supervisi_deep_learning,
@@ -1170,6 +1211,7 @@ export class StorageService {
         this.saveConfig({ deleted_seed_ids: nextSeeds }, true);
       }
 
+      deleteJurnalPhotosFromFirebase(jurnalIds).catch(() => {});
       const cloudRes = await deleteJurnalsFromFirebase(jurnalIds);
       if (cloudRes.error) {
         return {
