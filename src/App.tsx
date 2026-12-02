@@ -69,7 +69,7 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
 
-  const refreshAllData = () => {
+  const refreshAllData = (updatedJournals?: JurnalPembelajaran[]) => {
     setConfig(StorageService.getConfig());
     setUsers(StorageService.getUsers());
     setTeachers(StorageService.getGuruList());
@@ -77,7 +77,7 @@ export default function App() {
     setMapelList(StorageService.getMapelList());
     setJadwalList(StorageService.getJadwalList());
     setCptpList(StorageService.getCPTPList());
-    setJournals(StorageService.getJurnalList());
+    setJournals(updatedJournals ?? StorageService.getJurnalList());
     const active = StorageService.getActiveSession();
     if (active) {
       setCurrentUser(active);

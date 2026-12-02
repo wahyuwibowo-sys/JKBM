@@ -986,22 +986,41 @@ export class StorageService {
     }
   }
 
+  private static mergeSourceJournals(
+    localList: JurnalPembelajaran[],
+    sourceJournals?: JurnalPembelajaran[]
+  ): JurnalPembelajaran[] {
+    if (!sourceJournals || sourceJournals.length === 0) return localList;
+    const map = new Map<string, JurnalPembelajaran>();
+    for (const item of localList) {
+      if (item?.id) map.set(item.id, item);
+    }
+    for (const item of sourceJournals) {
+      if (item?.id && !map.has(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
+  }
+
   // Update Status / Validasi by Kepala Sekolah
   static updateJurnalValidasi(
     jurnalId: string,
     status: 'Disetujui' | 'Revisi',
     catatanSupervisi: string,
     kepsekNama: string,
-    supervisiDeepLearning?: DeepLearningData
-  ): { success: boolean; error?: string } {
+    supervisiDeepLearning?: DeepLearningData,
+    sourceJournals?: JurnalPembelajaran[]
+  ): { success: boolean; allJournals?: JurnalPembelajaran[]; error?: string } {
     try {
-      const list = this.getJurnalList();
+      const list = this.mergeSourceJournals(this.getJurnalList(), sourceJournals);
       const idx = list.findIndex((j) => j.id === jurnalId);
       if (idx === -1) {
         return { success: false, error: 'Jurnal tidak ditemukan' };
       }
 
       const now = new Date();
+      const nowIso = now.toISOString();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
 
       const resolvedSupervisiDL =
@@ -1017,11 +1036,12 @@ export class StorageService {
         tanggal_validasi: dateStr,
         validator_nama: kepsekNama,
         qr_token: `SMKN1SIDAYU-VAL-${jurnalId}-${status === 'Disetujui' ? 'VERIFIED' : 'REVISION'}`,
-      };
+        _syncedAt: nowIso,
+      } as JurnalPembelajaran;
 
       this.saveJurnalList(list);
       syncJurnalToFirebase(list[idx]).catch(() => {});
-      return { success: true };
+      return { success: true, allJournals: list };
     } catch (e: any) {
       return { success: false, error: e?.message };
     }
@@ -1033,13 +1053,15 @@ export class StorageService {
     status: 'Disetujui' | 'Revisi',
     catatanSupervisi: string,
     kepsekNama: string,
-    supervisiDeepLearning?: DeepLearningData
-  ): { success: boolean; updatedCount: number; error?: string } {
+    supervisiDeepLearning?: DeepLearningData,
+    sourceJournals?: JurnalPembelajaran[]
+  ): { success: boolean; updatedCount: number; allJournals?: JurnalPembelajaran[]; error?: string } {
     try {
-      const list = this.getJurnalList();
+      const list = this.mergeSourceJournals(this.getJurnalList(), sourceJournals);
       const idSet = new Set(jurnalIds);
       const updatedItems: JurnalPembelajaran[] = [];
       const now = new Date();
+      const nowIso = now.toISOString();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
 
       for (let i = 0; i < list.length; i++) {
@@ -1059,7 +1081,8 @@ export class StorageService {
             tanggal_validasi: dateStr,
             validator_nama: kepsekNama,
             qr_token: `SMKN1SIDAYU-VAL-${list[i].id}-${status === 'Disetujui' ? 'VERIFIED' : 'REVISION'}`,
-          };
+            _syncedAt: nowIso,
+          } as JurnalPembelajaran;
           updatedItems.push(list[i]);
         }
       }
@@ -1068,7 +1091,7 @@ export class StorageService {
       if (updatedItems.length > 0) {
         syncJurnalsBatchToFirebase(updatedItems).catch(() => {});
       }
-      return { success: true, updatedCount: updatedItems.length };
+      return { success: true, updatedCount: updatedItems.length, allJournals: list };
     } catch (e: any) {
       return { success: false, updatedCount: 0, error: e?.message };
     }
@@ -1077,18 +1100,21 @@ export class StorageService {
   // Batch Auto-Generative Validation 1-Klik by Kepala Sekolah (Unik & Kontekstual Per Jurnal)
   static batchAutoValidateJurnals(
     jurnalIds: string[],
-    kepsekNama: string
+    kepsekNama: string,
+    sourceJournals?: JurnalPembelajaran[]
   ): {
     success: boolean;
     updatedCount: number;
     updatedItems: JurnalPembelajaran[];
+    allJournals?: JurnalPembelajaran[];
     error?: string;
   } {
     try {
-      const list = this.getJurnalList();
+      const list = this.mergeSourceJournals(this.getJurnalList(), sourceJournals);
       const idSet = new Set(jurnalIds);
       const updatedItems: JurnalPembelajaran[] = [];
       const now = new Date();
+      const nowIso = now.toISOString();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
 
       for (let i = 0; i < list.length; i++) {
@@ -1102,7 +1128,8 @@ export class StorageService {
             tanggal_validasi: dateStr,
             validator_nama: kepsekNama,
             qr_token: `SMKN1SIDAYU-VAL-${list[i].id}-VERIFIED`,
-          };
+            _syncedAt: nowIso,
+          } as JurnalPembelajaran;
           updatedItems.push(list[i]);
         }
       }
@@ -1111,7 +1138,12 @@ export class StorageService {
       if (updatedItems.length > 0) {
         syncJurnalsBatchToFirebase(updatedItems).catch(() => {});
       }
-      return { success: true, updatedCount: updatedItems.length, updatedItems };
+      return {
+        success: true,
+        updatedCount: updatedItems.length,
+        updatedItems,
+        allJournals: list,
+      };
     } catch (e: any) {
       return { success: false, updatedCount: 0, updatedItems: [], error: e?.message };
     }

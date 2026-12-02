@@ -28,7 +28,7 @@ interface KepsekDashboardProps {
   kelasList: KelasItem[];
   onOpenValidation: (journal: JurnalPembelajaran) => void;
   onSelectTab: (tab: string) => void;
-  onRefreshData?: () => void;
+  onRefreshData?: (updatedJournals?: JurnalPembelajaran[]) => void;
 }
 
 export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
@@ -48,8 +48,9 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
   const disetujuiJurnal = journals.filter((j) => j.status === 'Disetujui');
   const revisiJurnal = journals.filter((j) => j.status === 'Revisi');
 
-  // Jurnal masuk hari ini
-  const todayStr = new Date().toISOString().slice(0, 10);
+  // Jurnal masuk hari ini (tanggal lokal WIB)
+  const nowDate = new Date();
+  const todayStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
   const todayPendingJurnal = pendingJurnal.filter((j) => j.tanggal === todayStr);
 
   const mindfulHigh = journals.filter((j) => j.deep_learning.mindful === 'Sangat Terlihat' || j.deep_learning.mindful === 'Terlihat').length;
@@ -65,10 +66,11 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
     const ids = targetJournals.map((j) => j.id);
     const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
 
-    const res = StorageService.batchAutoValidateJurnals(ids, kepsekNameWithTitle);
+    const res = StorageService.batchAutoValidateJurnals(ids, kepsekNameWithTitle, journals);
     setIsProcessing(false);
 
-    if (res.success) {
+    if (res.success && res.updatedCount > 0) {
+      if (onRefreshData) onRefreshData(res.allJournals);
       confetti({
         particleCount: 120,
         spread: 80,
@@ -78,7 +80,6 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
         `⚡ Berhasil! ${res.updatedCount} Jurnal Pembelajaran langsung divalidasi & diisi otomatis Catatan Supervisi Generatif + Penilaian Deep Learning + QR Resmi dalam 1-Klik!`
       );
       setTimeout(() => setSuccessToast(null), 6500);
-      if (onRefreshData) onRefreshData();
     } else {
       setErrorToast(res.error || 'Gagal memproses validasi otomatis.');
       setTimeout(() => setErrorToast(null), 5000);

@@ -342,8 +342,9 @@ function savePendingSyncQueue(queue: Record<string, JurnalPembelajaran>): void {
   } catch {}
 }
 
-function enqueuePendingSync(jurnal: JurnalPembelajaran): void {
-  if (!jurnal?.id || SEED_JURNAL_IDS.has(jurnal.id)) return;
+function enqueuePendingSync(jurnal: JurnalPembelajaran, forceQueue = false): void {
+  if (!jurnal?.id) return;
+  if (!forceQueue && SEED_JURNAL_IDS.has(jurnal.id)) return;
   const queue = getPendingSyncQueue();
   queue[jurnal.id] = jurnal;
   savePendingSyncQueue(queue);
@@ -403,7 +404,7 @@ export async function syncJurnalToFirebase(jurnal: JurnalPembelajaran): Promise<
   if (!jurnal || !jurnal.id) return false;
 
   const payload = sanitizeJurnalForFirestore(jurnal);
-  enqueuePendingSync(payload);
+  enqueuePendingSync(payload, true);
 
   const path = `jurnals/${payload.id}`;
   try {
@@ -428,6 +429,7 @@ export async function syncJurnalToFirebase(jurnal: JurnalPembelajaran): Promise<
 }
 
 // Batch write multiple journals atomically (used by Kepsek 1-click batch validation)
+// Falls back to per-document writes if any single document in a chunk fails commit.
 export async function syncJurnalsBatchToFirebase(jurnals: JurnalPembelajaran[]): Promise<number> {
   if (!jurnals || jurnals.length === 0) return 0;
 
@@ -442,10 +444,12 @@ export async function syncJurnalsBatchToFirebase(jurnals: JurnalPembelajaran[]):
     for (const item of chunk) {
       if (!item?.id) continue;
       const sanitized = sanitizeJurnalForFirestore(item);
-      enqueuePendingSync(sanitized);
+      enqueuePendingSync(sanitized, true);
       sanitizedChunk.push(sanitized);
       batch.set(doc(db, 'jurnals', sanitized.id), sanitized, { merge: true });
     }
+
+    if (sanitizedChunk.length === 0) continue;
 
     try {
       await batch.commit();
@@ -453,16 +457,12 @@ export async function syncJurnalsBatchToFirebase(jurnals: JurnalPembelajaran[]):
         dequeuePendingSync(s.id);
       }
       syncedCount += sanitizedChunk.length;
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
-        try {
-          handleFirestoreError(error, OperationType.WRITE, 'jurnals');
-        } catch {
-          break;
-        }
+    } catch {
+      // Fallback: commit each journal individually so one legacy doc never blocks the rest
+      for (const s of sanitizedChunk) {
+        const ok = await syncJurnalToFirebase(s);
+        if (ok) syncedCount++;
       }
-      break;
     }
   }
 
@@ -878,22 +878,42 @@ function mergeCloudAndLocalJournals(
       continue;
     }
 
-    // If local item is waiting in offline sync queue and newer than cloud, keep local
+    const localTs = new Date(localExisting.timestamp || 0).getTime();
+    const cloudTs = new Date(cj.timestamp || 0).getTime();
+    const localSyncedTs = new Date(
+      (localExisting as JurnalPembelajaran & { _syncedAt?: string })._syncedAt || 0
+    ).getTime();
+    const cloudSyncedTs = new Date(
+      (cj as JurnalPembelajaran & { _syncedAt?: string })._syncedAt || 0
+    ).getTime();
+
+    // Never let an in-flight or stale cloud snapshot revert a pending local mutation (e.g. validation)
     if (cj.id in pendingQueue) {
-      const localTs = new Date(localExisting.timestamp || 0).getTime();
-      const cloudTs = new Date(cj.timestamp || 0).getTime();
-      if (localTs > cloudTs && cj.status === localExisting.status) {
+      const cloudNewerSubmission = cloudTs > localTs && cj.status === localExisting.status;
+      if (!cloudNewerSubmission) {
         continue;
       }
     }
 
-    const localTs = new Date(localExisting.timestamp || 0).getTime();
-    const cloudTs = new Date(cj.timestamp || 0).getTime();
+    const localIsValidated =
+      localExisting.status === 'Disetujui' || localExisting.status === 'Revisi';
+    const cloudIsUnvalidated = cj.status === 'Menunggu Validasi' || cj.status === 'Draft';
+
+    // Preserve local Kepala Sekolah validation against stale unvalidated cloud records
+    // unless a teacher re-submitted the journal with a strictly newer timestamp.
+    if (localIsValidated && cloudIsUnvalidated && cloudTs <= localTs) {
+      continue;
+    }
+
     const cloudHasValidation =
       (cj.status === 'Disetujui' || cj.status === 'Revisi') &&
-      localExisting.status === 'Menunggu Validasi';
+      (localExisting.status === 'Menunggu Validasi' || localExisting.status === 'Draft');
 
-    if (cloudHasValidation || cloudTs >= localTs) {
+    if (
+      cloudHasValidation ||
+      cloudTs > localTs ||
+      (cloudTs === localTs && cloudSyncedTs > localSyncedTs)
+    ) {
       mergedMap.set(cj.id, cj);
     }
   }

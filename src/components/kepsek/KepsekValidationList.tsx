@@ -32,7 +32,7 @@ interface KepsekValidationListProps {
   currentUser: User;
   journals: JurnalPembelajaran[];
   config: AppConfig;
-  onRefreshData: () => void;
+  onRefreshData: (updatedJournals?: JurnalPembelajaran[]) => void;
   onOpenQRVerification: (journal: JurnalPembelajaran) => void;
   selectedJournalForReview?: JurnalPembelajaran | null;
   onCloseReviewModal?: () => void;
@@ -72,7 +72,8 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
   const [batchError, setBatchError] = useState<string | null>(null);
 
   const pendingJournals = journals.filter((j) => j.status === 'Menunggu Validasi');
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const nowDate = new Date();
+  const todayStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
   const todayPendingJournals = pendingJournals.filter((j) => j.tanggal === todayStr);
 
   const activeBatchList = batchTarget === 'today' && todayPendingJournals.length > 0
@@ -125,10 +126,11 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
     const pendingIds = listToApprove.map((j) => j.id);
     const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
 
-    const res = StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle);
+    const res = StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle, journals);
     setIsBatchProcessing(false);
 
-    if (res.success) {
+    if (res.success && res.updatedCount > 0) {
+      onRefreshData(res.allJournals);
       confetti({
         particleCount: 120,
         spread: 80,
@@ -138,7 +140,6 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
         `⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran otomatis terisi Catatan Supervisi Generatif + Penilaian Deep Learning & disetujui dalam 1-Klik!`
       );
       setTimeout(() => setBatchToast(null), 6500);
-      onRefreshData();
     } else {
       setBatchError(res.error || 'Gagal memproses validasi otomatis.');
       setTimeout(() => setBatchError(null), 5000);
@@ -154,16 +155,19 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
 
     const res =
       batchMode === 'auto_unique'
-        ? StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle)
+        ? StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle, journals)
         : StorageService.batchUpdateJurnalValidasi(
             pendingIds,
             'Disetujui',
             batchCatatan,
-            kepsekNameWithTitle
+            kepsekNameWithTitle,
+            undefined,
+            journals
           );
     setIsBatchProcessing(false);
 
-    if (res.success) {
+    if (res.success && res.updatedCount > 0) {
+      onRefreshData(res.allJournals);
       confetti({
         particleCount: 110,
         spread: 75,
@@ -176,7 +180,6 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
           : `⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran berhasil divalidasi dan disetujui sekaligus.`
       );
       setTimeout(() => setBatchToast(null), 6500);
-      onRefreshData();
     } else {
       setBatchError(res.error || 'Gagal memproses validasi massal.');
     }
@@ -198,10 +201,12 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
         mindful: supervisiMindful,
         meaningful: supervisiMeaningful,
         joyful: supervisiJoyful,
-      }
+      },
+      journals
     );
     setIsProcessing(false);
     if (res.success) {
+      onRefreshData(res.allJournals);
       confetti({
         particleCount: 70,
         spread: 60,
@@ -209,7 +214,6 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
       });
       setReviewingJournal(null);
       if (onCloseReviewModal) onCloseReviewModal();
-      onRefreshData();
     } else {
       setModalError(res.error || 'Gagal memvalidasi jurnal.');
     }
@@ -234,13 +238,14 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
         mindful: supervisiMindful,
         meaningful: supervisiMeaningful,
         joyful: supervisiJoyful,
-      }
+      },
+      journals
     );
     setIsProcessing(false);
     if (res.success) {
+      onRefreshData(res.allJournals);
       setReviewingJournal(null);
       if (onCloseReviewModal) onCloseReviewModal();
-      onRefreshData();
     } else {
       setModalError(res.error || 'Gagal memproses revisi.');
     }

@@ -151,9 +151,16 @@ function pickVariant<T>(items: T[], seed: number, offset = 0): T {
 export function generateAutoSupervisiDeepLearning(
   journal: JurnalPembelajaran
 ): DeepLearningData {
-  const { deep_learning, aktivitas = [], refleksi, kehadiran } = journal;
-  const totalSiswa = kehadiran?.total || (kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa);
-  const persentaseHadir = totalSiswa > 0 ? Math.round((kehadiran.hadir / totalSiswa) * 100) : 100;
+  const deep_learning = journal?.deep_learning || ({} as Partial<DeepLearningData>);
+  const aktivitas = Array.isArray(journal?.aktivitas) ? journal.aktivitas.filter(Boolean) : [];
+  const refleksi = journal?.refleksi || ({} as Partial<RefleksiData>);
+  const kehadiran = journal?.kehadiran || { hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 };
+
+  const hadir = Number(kehadiran.hadir) || 0;
+  const totalCalc =
+    hadir + (Number(kehadiran.sakit) || 0) + (Number(kehadiran.izin) || 0) + (Number(kehadiran.alpa) || 0);
+  const totalSiswa = Number(kehadiran.total) || totalCalc;
+  const persentaseHadir = totalSiswa > 0 ? Math.round((hadir / totalSiswa) * 100) : 100;
   const aktivitasText = aktivitas.join(' ').toLowerCase();
 
   let mindful = normalizeDLLevel(deep_learning?.mindful, 'Terlihat');
@@ -191,9 +198,17 @@ export function pickAutoSupervisiCategory(
   journal: JurnalPembelajaran,
   variationIndex = 0
 ): Exclude<SupervisiCategory, 'revisi'> {
-  const { mapel, materi, aktivitas = [], refleksi, kehadiran } = journal;
-  const totalSiswa = kehadiran?.total || (kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa);
-  const persentaseHadir = totalSiswa > 0 ? Math.round((kehadiran.hadir / totalSiswa) * 100) : 100;
+  const mapel = journal?.mapel || '';
+  const materi = journal?.materi || '';
+  const aktivitas = Array.isArray(journal?.aktivitas) ? journal.aktivitas.filter(Boolean) : [];
+  const refleksi = journal?.refleksi || ({} as Partial<RefleksiData>);
+  const kehadiran = journal?.kehadiran || { hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 };
+
+  const hadir = Number(kehadiran.hadir) || 0;
+  const totalCalc =
+    hadir + (Number(kehadiran.sakit) || 0) + (Number(kehadiran.izin) || 0) + (Number(kehadiran.alpa) || 0);
+  const totalSiswa = Number(kehadiran.total) || totalCalc;
+  const persentaseHadir = totalSiswa > 0 ? Math.round((hadir / totalSiswa) * 100) : 100;
 
   if (
     refleksi?.ketercapaian === 'Perlu Tindak Lanjut' ||
@@ -209,7 +224,7 @@ export function pickAutoSupervisiCategory(
       contextStr
     );
 
-  const seed = hashSeed(`${journal.id}|${materi}`) + variationIndex;
+  const seed = hashSeed(`${journal?.id || ''}|${materi}`) + variationIndex;
   if (isVocationalContext) {
     return seed % 2 === 0 ? 'kejuruan' : 'apresiasi';
   }
@@ -227,22 +242,23 @@ export function generateCatatanSupervisi(
   category: SupervisiCategory = 'apresiasi',
   variationIndex = 0
 ): string {
-  const {
-    id,
-    guru_nama,
-    mapel,
-    materi,
-    kelas,
-    alokasi_waktu,
-    aktivitas = [],
-    refleksi,
-    deep_learning,
-    kehadiran,
-    dokumentasi = [],
-  } = journal;
+  const id = journal?.id || '';
+  const guru_nama = journal?.guru_nama || 'Guru Pengampu';
+  const mapel = journal?.mapel || 'Mata Pelajaran';
+  const materi = journal?.materi || 'Materi Pembelajaran';
+  const kelas = journal?.kelas || '-';
+  const alokasi_waktu = journal?.alokasi_waktu || '';
+  const aktivitas = Array.isArray(journal?.aktivitas) ? journal.aktivitas.filter(Boolean) : [];
+  const refleksi = journal?.refleksi || ({} as Partial<RefleksiData>);
+  const deep_learning = journal?.deep_learning || ({} as Partial<DeepLearningData>);
+  const kehadiran = journal?.kehadiran || { hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 };
+  const dokumentasi = Array.isArray(journal?.dokumentasi) ? journal.dokumentasi.filter(Boolean) : [];
 
-  const totalSiswa = kehadiran?.total || (kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa);
-  const persentaseHadir = totalSiswa > 0 ? Math.round((kehadiran.hadir / totalSiswa) * 100) : 100;
+  const hadir = Number(kehadiran.hadir) || 0;
+  const totalCalc =
+    hadir + (Number(kehadiran.sakit) || 0) + (Number(kehadiran.izin) || 0) + (Number(kehadiran.alpa) || 0);
+  const totalSiswa = Number(kehadiran.total) || totalCalc;
+  const persentaseHadir = totalSiswa > 0 ? Math.round((hadir / totalSiswa) * 100) : 100;
   const jamInfo = alokasi_waktu ? ` (${alokasi_waktu})` : '';
   const aktivitasRingkas =
     aktivitas.length > 0 ? aktivitas.slice(0, 3).join(', ') : 'pembelajaran interaktif';
@@ -259,9 +275,9 @@ export function generateCatatanSupervisi(
 
   if (category === 'revisi') {
     let alasan = 'kelengkapan foto dokumentasi pembelajaran dan kejelasan target tindak lanjut';
-    if (!dokumentasi || dokumentasi.length === 0) {
+    if (dokumentasi.length === 0) {
       alasan = 'lampiran foto dokumentasi pembelajaran orisinal di kelas/laboratorium';
-    } else if (refleksi.ketercapaian === 'Perlu Tindak Lanjut' || refleksi.tindak_lanjut === 'Remedial') {
+    } else if (refleksi?.ketercapaian === 'Perlu Tindak Lanjut' || refleksi?.tindak_lanjut === 'Remedial') {
       alasan = 'rincian jadwal dan mekanisme pendampingan remedial bagi peserta didik yang belum tuntas';
     }
     note = `Mohon lengkapi jurnal pembelajaran ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} pada aspek ${alasan}. Setelah diperbaiki, silakan ajukan kembali untuk validasi pengesahan Kepala Sekolah.`;
@@ -269,7 +285,7 @@ export function generateCatatanSupervisi(
     const openings = [
       `Supervisi KBM ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} berjalan sangat tertib dan aplikatif.`,
       `Pelaksanaan pembelajaran vokasi ${mapel} topik "${materi}" bersama kelas ${kelas}${jamInfo} telah disupervisi dan disetujui.`,
-      `Apresiasi pelaksanaan KBM ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} dengan partisipasi hadir ${kehadiran.hadir}/${totalSiswa} siswa (${persentaseHadir}%).`,
+      `Apresiasi pelaksanaan KBM ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} dengan partisipasi hadir ${hadir}/${totalSiswa} siswa (${persentaseHadir}%).`,
     ];
     const middles = [
       `Pendekatan ${aktivitasRingkas} menguatkan budaya kerja, ketelitian SOP, dan relevansi keterampilan dengan standar Dunia Usaha/Dunia Industri (DUDI).`,
@@ -291,7 +307,7 @@ export function generateCatatanSupervisi(
     const catatanGuru = refleksi?.catatan_guru
       ? ` Masukan guru ("${refleksi.catatan_guru}") turut diperhatikan.`
       : '';
-    note = `Jurnal ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} (hadir ${kehadiran.hadir}/${totalSiswa} siswa, ${persentaseHadir}%) telah disupervisi. Rencana tindak lanjut berupa ${tl} disetujui untuk dilaksanakan secara terstruktur.${kendalaNote}${catatanGuru} Pastikan perkembangan ketuntasan peserta didik terpantau pada pertemuan berikutnya, ${guru_nama}.`;
+    note = `Jurnal ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} (hadir ${hadir}/${totalSiswa} siswa, ${persentaseHadir}%) telah disupervisi. Rencana tindak lanjut berupa ${tl} disetujui untuk dilaksanakan secara terstruktur.${kendalaNote}${catatanGuru} Pastikan perkembangan ketuntasan peserta didik terpantau pada pertemuan berikutnya, ${guru_nama}.`;
   } else if (category === 'standar') {
     const docStatus =
       dokumentasi.length > 0
@@ -301,7 +317,7 @@ export function generateCatatanSupervisi(
       `Jurnal pembelajaran ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} telah disupervisi dan disetujui resmi.`,
       `Supervisi administrasi & pelaksanaan KBM ${mapel} ("${materi}") kelas ${kelas}${jamInfo} dinyatakan valid dan disetujui.`,
     ];
-    note = `${pickVariant(openings, seed)} Tingkat kehadiran tercatat ${kehadiran.hadir}/${totalSiswa} siswa (${persentaseHadir}%), aktivitas ${aktivitasRingkas}, serta ${docStatus} telah memenuhi standar penjaminan mutu Kurikulum Merdeka SMK Negeri 1 Sidayu Gresik.`;
+    note = `${pickVariant(openings, seed)} Tingkat kehadiran tercatat ${hadir}/${totalSiswa} siswa (${persentaseHadir}%), aktivitas ${aktivitasRingkas}, serta ${docStatus} telah memenuhi standar penjaminan mutu Kurikulum Merdeka SMK Negeri 1 Sidayu Gresik.`;
   } else {
     // 'apresiasi' & Deep Learning
     const dlHighlights: string[] = [];
@@ -314,9 +330,9 @@ export function generateCatatanSupervisi(
         ? `Prinsip Deep Learning (${dlHighlights.join(', ')}) tampak terintegrasi efektif melalui ${aktivitasRingkas}.`
         : `Pengelolaan kelas melalui ${aktivitasRingkas} berjalan kondusif dan terarah.`;
 
-    let hasilStr = `Ketercapaian tujuan pembelajaran dinilai ${refleksi?.ketercapaian || 'Baik'} dengan kehadiran ${kehadiran.hadir}/${totalSiswa} siswa (${persentaseHadir}%).`;
+    let hasilStr = `Ketercapaian tujuan pembelajaran dinilai ${refleksi?.ketercapaian || 'Baik'} dengan kehadiran ${hadir}/${totalSiswa} siswa (${persentaseHadir}%).`;
     if (refleksi?.ketercapaian === 'Sangat Baik') {
-      hasilStr = `Ketercapaian pembelajaran Sangat Baik (hadir ${kehadiran.hadir}/${totalSiswa} siswa, ${persentaseHadir}%) dan antusiasme kelas terjaga optimal.`;
+      hasilStr = `Ketercapaian pembelajaran Sangat Baik (hadir ${hadir}/${totalSiswa} siswa, ${persentaseHadir}%) dan antusiasme kelas terjaga optimal.`;
     } else if (refleksi?.ketercapaian === 'Perlu Tindak Lanjut') {
       hasilStr = `Pembelajaran terkelola dengan baik; lanjutkan program "${refleksi?.tindak_lanjut || 'Pendampingan'}" bagi siswa yang membutuhkan penguatan.`;
     }
