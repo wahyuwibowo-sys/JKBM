@@ -38,6 +38,7 @@ import {
   syncUsersFromFirebase,
   subscribeToFirestoreCPTP,
   flushPendingCptpSyncs,
+  flushPendingCredentialSyncs,
 } from './services/firebaseService';
 
 export default function App() {
@@ -99,8 +100,15 @@ export default function App() {
       if (active) setUsers(updatedUsers);
     });
 
+    StorageService.migrateLegacyPlaintextPasswords().catch(() => {});
     flushPendingJurnalSyncs().catch(() => {});
     flushPendingCptpSyncs().catch(() => {});
+    flushPendingCredentialSyncs().catch(() => {});
+
+    const activeSessionUser = StorageService.getActiveSession();
+    if (activeSessionUser) {
+      StorageService.syncUserCredential(activeSessionUser.id).catch(() => {});
+    }
 
     const unsubscribeCPTP = subscribeToFirestoreCPTP(
       () => StorageService.getCPTPList(),
@@ -113,6 +121,7 @@ export default function App() {
     const handleOnline = () => {
       flushPendingJurnalSyncs().catch(() => {});
       flushPendingCptpSyncs().catch(() => {});
+      flushPendingCredentialSyncs().catch(() => {});
     };
     window.addEventListener('online', handleOnline);
 
@@ -126,6 +135,7 @@ export default function App() {
   // Aktivasi listener realtime Firestore terukur (scoped by role) untuk 100 guru/hari, Kepsek, & Admin
   useEffect(() => {
     if (!currentUser) return;
+    StorageService.syncUserCredential(currentUser.id).catch(() => {});
 
     const unsubscribe = subscribeToFirestoreJurnals(
       {
@@ -346,9 +356,9 @@ export default function App() {
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {config.spreadsheet_id && (
               <a
-                href={`https://docs.google.com/spreadsheets/d/${config.spreadsheet_id}/edit`}
+                href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(config.spreadsheet_id)}/edit`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/90 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all shadow-2xs"
                 title="Buka Google Spreadsheet Terhubung"
               >

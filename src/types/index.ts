@@ -4,7 +4,6 @@ export interface User {
   id: string;
   kode_guru?: number;
   username: string;
-  password?: string;
   nama: string;
   gelar?: string;
   email: string;

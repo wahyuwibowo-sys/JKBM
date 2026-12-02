@@ -28,6 +28,8 @@ import {
   syncUserToFirebase,
   syncConfigToFirebase,
   sanitizeJurnalForFirestore,
+  sanitizeSafeHttpsUrl,
+  sanitizeSpreadsheetId,
   deleteJurnalsFromFirebase,
   deleteAllJurnalsFromFirebase,
   getDeletedSeedIds,
@@ -36,13 +38,24 @@ import {
   getDeletedSeedCptpIds,
   SEED_CPTP_IDS,
   isLegacyNonLampiranCptp,
+  syncCredentialToFirebase,
+  fetchCredentialFromFirebase,
+  getPendingCredentialSyncQueue,
+  flushPendingCredentialSyncs,
 } from './firebaseService';
 import { GasService } from './gasService';
 import { formatNip, normalizeNip } from '../utils/nipFormatter';
+import {
+  UserCredentialRecord,
+  hashPassword,
+  verifyPasswordHash,
+  getInitialDefaultPasswordForRole,
+} from '../utils/passwordCrypto';
 
 const STORAGE_KEYS = {
   CONFIG: 'ejurnal_config_v1',
   USERS: 'ejurnal_users_v1',
+  CREDENTIALS: 'ejurnal_credentials_v1',
   ACTIVE_SESSION: 'ejurnal_active_session_v1',
   GURU: 'ejurnal_guru_v1',
   KELAS: 'ejurnal_kelas_v1',
@@ -91,7 +104,11 @@ export class StorageService {
       if (!parsed.qr_code_ttd_url) parsed.qr_code_ttd_url = '/assets/ttd-jurnal.svg';
       if (!parsed.gas_web_app_url || parsed.gas_web_app_url.includes('SMKN1SIDAYU_EJURNAL_EXEC')) {
         parsed.gas_web_app_url = 'https://script.google.com/macros/s/AKfycbwH6z7XqpyrIy6MuA0cYfHybjT7VCMTlWYJZMcH-q7ub2peuh4fPr26yGVmpXTY5YbR/exec';
+      } else {
+        const safeGas = sanitizeSafeHttpsUrl(parsed.gas_web_app_url);
+        parsed.gas_web_app_url = safeGas || INITIAL_CONFIG.gas_web_app_url;
       }
+      parsed.spreadsheet_id = sanitizeSpreadsheetId(parsed.spreadsheet_id);
       return parsed;
     } catch {
       return INITIAL_CONFIG;
@@ -104,6 +121,12 @@ export class StorageService {
     if (updated.nip_kepala_sekolah) {
       updated.nip_kepala_sekolah = StorageService.cleanNip(updated.nip_kepala_sekolah);
     }
+    if (config.gas_web_app_url !== undefined) {
+      updated.gas_web_app_url = sanitizeSafeHttpsUrl(config.gas_web_app_url);
+    }
+    if (config.spreadsheet_id !== undefined) {
+      updated.spreadsheet_id = sanitizeSpreadsheetId(config.spreadsheet_id);
+    }
     localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(updated));
     if (syncToCloud) {
       syncConfigToFirebase(updated).catch(() => {});
@@ -111,46 +134,154 @@ export class StorageService {
     return updated;
   }
 
+  static getCredentialsMap(): Record<string, UserCredentialRecord> {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.CREDENTIALS);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  static saveCredentialsMap(map: Record<string, UserCredentialRecord>): void {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CREDENTIALS, JSON.stringify(map));
+    } catch {}
+  }
+
+  static hasCustomPassword(userId: string): boolean {
+    const creds = this.getCredentialsMap();
+    if (creds[userId]?.is_custom_password) return true;
+    const pending = getPendingCredentialSyncQueue();
+    return Boolean(pending[userId]?.is_custom_password);
+  }
+
+  private static stripPasswordField(user: User & { password?: string }): User {
+    const { password: _ignored, ...rest } = user;
+    return {
+      ...rest,
+      nip: StorageService.cleanNip(rest.nip),
+    };
+  }
+
+  static async migrateLegacyPlaintextPasswords(): Promise<void> {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.USERS);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Array<User & { password?: string }>;
+      if (!Array.isArray(parsed)) return;
+
+      let usersHadPlaintext = false;
+      const credsMap = this.getCredentialsMap();
+      let credsChanged = false;
+      const recordsToSync: UserCredentialRecord[] = [];
+
+      for (const u of parsed) {
+        if (!u || !u.id) continue;
+        if (typeof u.password === 'string' && u.password.length > 0) {
+          usersHadPlaintext = true;
+          const legacyPass = u.password.trim();
+          const defaultPass = getInitialDefaultPasswordForRole(u.role);
+          if (legacyPass && legacyPass !== defaultPass && !credsMap[u.id]?.is_custom_password) {
+            const hashed = await hashPassword(legacyPass);
+            const record: UserCredentialRecord = {
+              id: u.id,
+              password_hash: hashed.hash,
+              password_salt: hashed.salt,
+              password_algo: hashed.algo,
+              is_custom_password: true,
+              updated_at: new Date().toISOString(),
+            };
+            credsMap[u.id] = record;
+            credsChanged = true;
+            recordsToSync.push(record);
+          }
+        }
+      }
+
+      if (credsChanged) {
+        this.saveCredentialsMap(credsMap);
+      }
+
+      if (usersHadPlaintext) {
+        const sanitizedUsers = parsed.map((u) => this.stripPasswordField(u));
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(sanitizedUsers));
+      }
+
+      for (const rec of recordsToSync) {
+        syncCredentialToFirebase(rec).catch(() => {});
+      }
+      flushPendingCredentialSyncs().catch(() => {});
+    } catch {}
+  }
+
+  static async syncUserCredential(userId: string): Promise<UserCredentialRecord | null> {
+    if (!userId) return null;
+    const credsMap = this.getCredentialsMap();
+    const pendingQueue = getPendingCredentialSyncQueue();
+    const localCred = pendingQueue[userId] || credsMap[userId] || null;
+    const remoteCred = await fetchCredentialFromFirebase(userId);
+
+    if (localCred && remoteCred) {
+      const localTs = Date.parse(localCred.updated_at || '') || 0;
+      const remoteTs = Date.parse(remoteCred.updated_at || '') || 0;
+      if (userId in pendingQueue && localTs >= remoteTs) {
+        syncCredentialToFirebase(localCred).catch(() => {});
+        return localCred;
+      }
+      if (remoteTs >= localTs) {
+        credsMap[userId] = remoteCred;
+        this.saveCredentialsMap(credsMap);
+        return remoteCred;
+      }
+      syncCredentialToFirebase(localCred).catch(() => {});
+      return localCred;
+    }
+
+    if (remoteCred) {
+      credsMap[userId] = remoteCred;
+      this.saveCredentialsMap(credsMap);
+      return remoteCred;
+    }
+
+    if (localCred) {
+      syncCredentialToFirebase(localCred).catch(() => {});
+      return localCred;
+    }
+
+    return null;
+  }
+
   // Users & Session Management
   static getUsers(): User[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.USERS);
-      let users: User[] = INITIAL_USERS;
+      let users: Array<User & { password?: string }> = INITIAL_USERS;
       if (data) {
-        const parsed: User[] = JSON.parse(data);
-        if (parsed.length >= 60) {
-          users = parsed;
+        const parsed = JSON.parse(data) as Array<User & { password?: string }>;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Ensure core Admin & Kepsek accounts are always present if an older/partial list was saved
+          const existingIds = new Set(parsed.map((u) => u.id));
+          const missingSystemUsers = INITIAL_USERS.filter(
+            (initUser) => (initUser.role === 'admin' || initUser.role === 'kepsek') && !existingIds.has(initUser.id)
+          );
+          users = missingSystemUsers.length > 0 ? [...missingSystemUsers, ...parsed] : parsed;
         }
       }
-      // Ensure all users have cleaned NIP (no spaces, pure numeric) and valid password
-      let modified = false;
-      const verified = users.map((u) => {
-        const cleanedNip = StorageService.cleanNip(u.nip);
-        if (cleanedNip !== u.nip) modified = true;
-        if (!u.password) {
-          modified = true;
-          return {
-            ...u,
-            nip: cleanedNip,
-            password: u.role === 'admin' ? 'admin123' : u.role === 'kepsek' ? 'kepsek123' : 'guru123',
-          };
-        }
-        return {
-          ...u,
-          nip: cleanedNip,
-        };
-      });
-      if (modified || !data) {
+
+      const verified = users.map((u) => this.stripPasswordField(u));
+      if (!data) {
         localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(verified));
       }
       return verified;
     } catch {
-      return INITIAL_USERS;
+      return INITIAL_USERS.map((u) => this.stripPasswordField(u));
     }
   }
 
   static saveUsers(users: User[]): void {
-    const cleaned = users.map((u) => ({ ...u, nip: StorageService.cleanNip(u.nip) }));
+    const cleaned = users.map((u) => this.stripPasswordField(u as User & { password?: string }));
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(cleaned));
   }
 
@@ -173,7 +304,10 @@ export class StorageService {
     }
   }
 
-  static authenticate(identifier: string, passwordInput: string): { success: boolean; user?: User; message?: string } {
+  static async authenticate(
+    identifier: string,
+    passwordInput: string
+  ): Promise<{ success: boolean; user?: User; message?: string }> {
     const cleanIdent = identifier.trim().toLowerCase();
     const cleanDigits = identifier.replace(/\D/g, '');
     const cleanPass = passwordInput.trim();
@@ -182,8 +316,11 @@ export class StorageService {
       return { success: false, message: 'Harap masukkan Nama, Username, NIP, atau Kode Guru Anda.' };
     }
     if (!cleanPass) {
-      return { success: false, message: 'Harap masukkan Kata Sandi (default: guru123).' };
+      return { success: false, message: 'Harap masukkan Kata Sandi Anda.' };
     }
+
+    // Pastikan migrasi sandi lama selesai sebelum verifikasi
+    await this.migrateLegacyPlaintextPasswords();
 
     const users = this.getUsers();
 
@@ -275,31 +412,31 @@ export class StorageService {
     if (!matchedUser) {
       return {
         success: false,
-        message: 'Pengguna tidak ditemukan. Anda dapat mengetik Nama Lengkap, NIP, Nomor Kode Guru (1-66), atau Username.',
+        message: 'Identitas atau kata sandi tidak sesuai. Periksa kembali NIP, Username, atau kata sandi Anda.',
       };
     }
 
-    // Check password fleksibel & ramah guru
-    const userPass = matchedUser.password || (matchedUser.role === 'admin' ? 'admin123' : matchedUser.role === 'kepsek' ? 'kepsek123' : 'guru123');
-    const defaultRolePass = matchedUser.role === 'admin' ? 'admin123' : matchedUser.role === 'kepsek' ? 'kepsek123' : 'guru123';
-    const nipPass = matchedUser.nip.replace(/\D/g, '');
-    const birthDatePass = nipPass.length >= 8 ? nipPass.substring(0, 8) : '';
+    // Sinkronkan kredensial terbaru dari cloud (Firestore) sebelum memverifikasi
+    const credentialRecord = await this.syncUserCredential(matchedUser.id);
 
-    const isMatch =
-      cleanPass === userPass ||
-      cleanPass === defaultRolePass ||
-      cleanPass === 'guru123' ||
-      cleanPass === '123456' ||
-      cleanPass === '12345678' ||
-      cleanPass === 'smkn1sidayu' ||
-      cleanPass === 'sidayu123' ||
-      (nipPass && cleanPass === nipPass) ||
-      (birthDatePass && cleanPass === birthDatePass);
+    let isMatch = false;
+    if (credentialRecord) {
+      // Hanya sandi yang tersimpan pada hash terenkripsi yang diterima (tidak ada sandi statis/backdoor)
+      isMatch = await verifyPasswordHash(
+        cleanPass,
+        credentialRecord.password_hash,
+        credentialRecord.password_salt
+      );
+    } else {
+      // Pengguna belum pernah mengubah sandi awal: hanya sandi awal peran masing-masing yang berlaku
+      const initialDefaultPass = getInitialDefaultPasswordForRole(matchedUser.role);
+      isMatch = cleanPass === initialDefaultPass;
+    }
 
     if (!isMatch) {
       return {
         success: false,
-        message: `Kata sandi salah. Sandi default untuk seluruh dewan guru adalah 'guru123'.`,
+        message: 'Identitas atau kata sandi tidak sesuai. Jika lupa kata sandi, hubungi Administrator Kurikulum.',
       };
     }
 
@@ -308,27 +445,81 @@ export class StorageService {
     return { success: true, user: matchedUser };
   }
 
-  static updateUserPassword(userId: string, newPassword: string): { success: boolean; message: string } {
-    if (!newPassword || newPassword.trim().length < 4) {
-      return { success: false, message: 'Kata sandi minimal 4 karakter.' };
-    }
+  static async verifyUserPassword(userId: string, passwordInput: string): Promise<boolean> {
+    const cleanPass = passwordInput.trim();
+    if (!cleanPass || !userId) return false;
     const users = this.getUsers();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx >= 0) {
-      users[idx].password = newPassword.trim();
-      this.saveUsers(users);
-      return { success: true, message: 'Kata sandi berhasil diperbarui.' };
+    const user = users.find((u) => u.id === userId);
+    if (!user) return false;
+
+    const credentialRecord = await this.syncUserCredential(userId);
+    if (credentialRecord) {
+      return verifyPasswordHash(
+        cleanPass,
+        credentialRecord.password_hash,
+        credentialRecord.password_salt
+      );
     }
-    return { success: false, message: 'Pengguna tidak ditemukan.' };
+    return cleanPass === getInitialDefaultPasswordForRole(user.role);
   }
 
-  static resetUserPassword(userId: string): { success: boolean; defaultPassword: string } {
+  static async updateUserPassword(
+    userId: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    const cleanNew = newPassword ? newPassword.trim() : '';
+    if (!cleanNew || cleanNew.length < 6) {
+      return { success: false, message: 'Kata sandi baru minimal 6 karakter.' };
+    }
+    const users = this.getUsers();
+    const idx = users.findIndex((u) => u.id === userId);
+    if (idx < 0) {
+      return { success: false, message: 'Pengguna tidak ditemukan.' };
+    }
+
+    const hashed = await hashPassword(cleanNew);
+    const record: UserCredentialRecord = {
+      id: userId,
+      password_hash: hashed.hash,
+      password_salt: hashed.salt,
+      password_algo: hashed.algo,
+      is_custom_password: true,
+      updated_at: new Date().toISOString(),
+    };
+
+    const credsMap = this.getCredentialsMap();
+    credsMap[userId] = record;
+    this.saveCredentialsMap(credsMap);
+    // Pastikan tidak ada properti password plaintext tertinggal di users localStorage
+    this.saveUsers(users);
+
+    await syncCredentialToFirebase(record);
+
+    return {
+      success: true,
+      message: 'Kata sandi baru berhasil disimpan permanen dan disinkronkan.',
+    };
+  }
+
+  static async resetUserPassword(userId: string): Promise<{ success: boolean; defaultPassword: string }> {
     const users = this.getUsers();
     const idx = users.findIndex((u) => u.id === userId);
     if (idx >= 0) {
-      const defaultPass = users[idx].role === 'admin' ? 'admin123' : users[idx].role === 'kepsek' ? 'kepsek123' : 'guru123';
-      users[idx].password = defaultPass;
+      const defaultPass = getInitialDefaultPasswordForRole(users[idx].role);
+      const hashed = await hashPassword(defaultPass);
+      const record: UserCredentialRecord = {
+        id: userId,
+        password_hash: hashed.hash,
+        password_salt: hashed.salt,
+        password_algo: hashed.algo,
+        is_custom_password: false,
+        updated_at: new Date().toISOString(),
+      };
+      const credsMap = this.getCredentialsMap();
+      credsMap[userId] = record;
+      this.saveCredentialsMap(credsMap);
       this.saveUsers(users);
+      await syncCredentialToFirebase(record);
       return { success: true, defaultPassword: defaultPass };
     }
     return { success: false, defaultPassword: 'guru123' };
@@ -1051,6 +1242,7 @@ export class StorageService {
   static resetToDefaults(): void {
     localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(INITIAL_CONFIG));
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(INITIAL_USERS));
+    localStorage.removeItem(STORAGE_KEYS.CREDENTIALS);
     localStorage.setItem(STORAGE_KEYS.GURU, JSON.stringify(INITIAL_GURU));
     localStorage.setItem(STORAGE_KEYS.KELAS, JSON.stringify(INITIAL_KELAS));
     localStorage.setItem(STORAGE_KEYS.MAPEL, JSON.stringify(INITIAL_MAPEL));

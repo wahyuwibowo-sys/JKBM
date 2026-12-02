@@ -103,7 +103,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     role: 'guru',
     mapel_diampu: [],
     jurusan: ['Semua'],
-    password: 'guru123',
+    password: '',
   });
 
   const resetGuruForm = () => {
@@ -118,7 +118,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       role: 'guru',
       mapel_diampu: [],
       jurusan: ['Semua'],
-      password: 'guru123',
+      password: '',
     });
   };
 
@@ -139,15 +139,21 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       role: linkedUser?.role || 'guru',
       mapel_diampu: g.mapel_diampu || [],
       jurusan: g.jurusan || ['Semua'],
-      password: linkedUser?.password || 'guru123',
+      password: '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSaveGuru = (e: React.FormEvent) => {
+  const handleSaveGuru = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!guruForm.nama.trim()) {
       showError('Nama guru wajib diisi');
+      return;
+    }
+
+    const customPassword = guruForm.password.trim();
+    if (customPassword && customPassword.length < 6) {
+      showError('Kata sandi baru minimal 6 karakter (atau kosongkan jika tidak ingin diubah).');
       return;
     }
 
@@ -179,7 +185,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     }
     StorageService.saveGuruList(currentTeachers);
 
-    // 2. Sync to Users List
+    // 2. Sync to Users List (tanpa menimpa kata sandi pengguna yang sudah diubah)
     const currentUsers = [...StorageService.getUsers()];
     const usernameClean = guruForm.nama.toLowerCase().trim().replace(/[^a-z0-9]/g, '.');
     const existingUserIdx = currentUsers.findIndex(
@@ -193,7 +199,6 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     const userData: User = {
       id: existingUserIdx >= 0 ? currentUsers[existingUserIdx].id : `USR-GURU-${String(guruForm.kode_guru).padStart(2, '0')}`,
       username: existingUserIdx >= 0 ? currentUsers[existingUserIdx].username : usernameClean,
-      password: guruForm.password.trim() || 'guru123',
       nama: guruForm.nama.trim(),
       nip: nipClean,
       role: guruForm.role,
@@ -211,6 +216,10 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     }
     StorageService.saveUsers(currentUsers);
     syncUserToFirebase(userData).catch(() => {});
+
+    if (customPassword) {
+      await StorageService.updateUserPassword(userData.id, customPassword);
+    }
 
     onRefreshAllData();
     showSuccess(`Data Guru "${guruForm.nama}" berhasil ${guruEditKey ? 'diperbarui' : 'ditambahkan'}!`);
@@ -779,16 +788,21 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Kata Sandi Akun
+                    Kata Sandi Akun {guruEditKey ? '(Opsional - Ubah Sandi)' : '(Opsional)'}
                   </label>
                   <input
-                    type="text"
+                    type="password"
                     value={guruForm.password}
                     onChange={(e) => setGuruForm({ ...guruForm, password: e.target.value })}
-                    placeholder="Bawaan: guru123"
+                    placeholder={guruEditKey ? 'Kosongkan agar sandi tidak berubah' : 'Min. 6 karakter (kosongkan untuk sandi awal)'}
+                    autoComplete="new-password"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-amber-500 font-mono"
                   />
-                  <p className="text-[10px] text-slate-400 mt-0.5">Sandi bawaan untuk akun guru adalah guru123.</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">
+                    {guruEditKey
+                      ? 'Biarkan kosong agar kata sandi pengguna saat ini tetap aman dan tidak berubah.'
+                      : 'Kosongkan untuk sandi awal guru, atau isi minimal 6 karakter.'}
+                  </p>
                 </div>
 
                 <div>

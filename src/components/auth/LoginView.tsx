@@ -63,9 +63,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
     return () => clearInterval(interval);
   }, [lockoutTimer]);
 
-  const handleLogin = (e?: React.FormEvent) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (lockoutTimer > 0) return;
+    if (lockoutTimer > 0 || isLoading) return;
 
     const cleanIdentifier = identifier.trim();
     const cleanPassword = password.trim();
@@ -78,8 +78,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setErrorMessage(null);
     setIsLoading(true);
 
-    setTimeout(() => {
-      const result = StorageService.authenticate(cleanIdentifier, cleanPassword);
+    try {
+      const result = await StorageService.authenticate(cleanIdentifier, cleanPassword);
       if (result.success && result.user) {
         // Save or clear remembered identifier
         if (rememberMe) {
@@ -106,8 +106,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
           );
         }
       }
+    } catch {
+      setErrorMessage('Terjadi gangguan saat memverifikasi akun. Silakan coba kembali.');
+    } finally {
       setIsLoading(false);
-    }, 300);
+    }
   };
 
   return (

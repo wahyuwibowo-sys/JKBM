@@ -65,7 +65,8 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
   // Password Management State
   const [passwordModalUser, setPasswordModalUser] = useState<User | null>(null);
   const [adminCustomPassword, setAdminCustomPassword] = useState<string>('');
-  const [revealedPasswordUserId, setRevealedPasswordUserId] = useState<string | null>(null);
+  const [passwordModalError, setPasswordModalError] = useState<string | null>(null);
+  const [showAdminCustomPassword, setShowAdminCustomPassword] = useState<boolean>(false);
 
   // Editing Mapel for a teacher/user
   const [editingMapelTarget, setEditingMapelTarget] = useState<{
@@ -82,42 +83,51 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
     setTimeout(() => setSuccessToast(null), 3500);
   };
 
-  const handleResetPassword = (user: User) => {
-    const res = StorageService.resetUserPassword(user.id);
+  const handleResetPassword = async (user: User) => {
+    const res = await StorageService.resetUserPassword(user.id);
     if (res.success) {
       onRefreshAll();
-      showToast(`Kata sandi untuk ${user.nama} berhasil direset ke '${res.defaultPassword}'`);
+      showToast(`Kata sandi untuk ${user.nama} berhasil direset ke sandi awal sistem.`);
     }
   };
 
   const handleOpenPasswordModal = (user: User) => {
     setPasswordModalUser(user);
-    setAdminCustomPassword(user.password || 'guru123');
+    setAdminCustomPassword('');
+    setPasswordModalError(null);
+    setShowAdminCustomPassword(false);
   };
 
-  const handleSaveCustomPassword = (e: React.FormEvent) => {
+  const handleSaveCustomPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!passwordModalUser) return;
-    if (adminCustomPassword.trim().length < 4) {
-      alert('Kata sandi minimal 4 karakter.');
+    setPasswordModalError(null);
+    if (adminCustomPassword.trim().length < 6) {
+      setPasswordModalError('Kata sandi minimal 6 karakter.');
       return;
     }
-    const res = StorageService.updateUserPassword(passwordModalUser.id, adminCustomPassword.trim());
+    const res = await StorageService.updateUserPassword(passwordModalUser.id, adminCustomPassword.trim());
     if (res.success) {
       onRefreshAll();
-      showToast(`Kata sandi untuk ${passwordModalUser.nama} berhasil diubah.`);
+      showToast(`Kata sandi untuk ${passwordModalUser.nama} berhasil diubah dan diamankan.`);
       setPasswordModalUser(null);
+      setAdminCustomPassword('');
     } else {
-      alert(res.message);
+      setPasswordModalError(res.message);
     }
   };
 
   const handleCopyCredentials = (user: User) => {
-    const pass = user.password || (user.role === 'admin' ? 'admin123' : user.role === 'kepsek' ? 'kepsek123' : 'guru123');
+    const hasCustom = StorageService.hasCustomPassword(user.id);
     const roleText = user.role === 'kepsek' ? 'Kepala Sekolah' : user.role === 'admin' ? 'Administrator' : 'Guru Mata Pelajaran';
-    const text = `*AKUN LOGIN E-JURNAL SMKN 1 SIDAYU*\nNama: ${user.nama}\nRole: ${roleText}\nUsername: ${user.username}\nNIP: ${formatNip(user.nip)}\nKata Sandi: ${pass}\nMapel: ${(user.mapel_diampu || []).join(', ')}`;
+    const passInfo = hasCustom
+      ? 'Sandi kustom pribadi (sudah terenkripsi)'
+      : user.role === 'guru'
+      ? 'guru123 (wajib segera diganti setelah login)'
+      : 'Gunakan sandi awal akun (hubungi Admin jika lupa)';
+    const text = `*AKUN LOGIN E-JURNAL SMKN 1 SIDAYU*\nNama: ${user.nama}\nRole: ${roleText}\nUsername: ${user.username}\nNIP: ${formatNip(user.nip)}\nKata Sandi: ${passInfo}\nMapel: ${(user.mapel_diampu || []).join(', ')}`;
     navigator.clipboard.writeText(text);
-    showToast(`Kredensial login ${user.nama} berhasil disalin!`);
+    showToast(`Informasi akun ${user.nama} berhasil disalin!`);
   };
 
   // Quick Change User Role
@@ -362,8 +372,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                   (u.email && t.email && t.email.toLowerCase() === u.email.toLowerCase())
               );
               const displayedMapels = u.mapel_diampu ?? teacherObj?.mapel_diampu ?? [];
-              const currentPassword = u.password || (u.role === 'admin' ? 'admin123' : u.role === 'kepsek' ? 'kepsek123' : 'guru123');
-              const isPasswordRevealed = revealedPasswordUserId === u.id;
+              const hasCustomPass = StorageService.hasCustomPassword(u.id);
 
               return (
                 <div
@@ -399,19 +408,10 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                       <span>Username: <strong className="font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">@{u.username}</strong></span>
                       <span>•</span>
                       <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
-                        <KeyRound className="w-3 h-3 text-slate-500" />
-                        <span className="text-slate-500 font-medium">Sandi:</span>
-                        <span className="font-mono font-bold text-slate-800">
-                          {isPasswordRevealed ? currentPassword : '••••••••'}
+                        <Lock className={`w-3 h-3 ${hasCustomPass ? 'text-emerald-600' : 'text-slate-400'}`} />
+                        <span className={`font-semibold ${hasCustomPass ? 'text-emerald-700' : 'text-slate-500'}`}>
+                          {hasCustomPass ? 'Sandi Kustom (Terenkripsi)' : 'Sandi Awal Sistem'}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setRevealedPasswordUserId(isPasswordRevealed ? null : u.id)}
-                          className="text-slate-400 hover:text-slate-700 ml-0.5"
-                          title={isPasswordRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
-                        >
-                          {isPasswordRevealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        </button>
                       </div>
                     </div>
 
@@ -459,7 +459,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                       type="button"
                       onClick={() => handleResetPassword(u)}
                       className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-amber-400 text-slate-600 hover:text-amber-800 text-xs font-semibold hover:bg-amber-50/50 transition-colors flex items-center gap-1 cursor-pointer"
-                      title={`Reset kata sandi akun ke default: ${u.role === 'admin' ? 'admin123' : u.role === 'kepsek' ? 'kepsek123' : 'guru123'}`}
+                      title="Reset kata sandi akun ke sandi awal sistem"
                     >
                       <RefreshCw className="w-3 h-3 text-amber-600" />
                       <span>Reset</span>
@@ -957,6 +957,12 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
             </div>
 
             <form onSubmit={handleSaveCustomPassword} className="space-y-4">
+              {passwordModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                  {passwordModalError}
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Username
@@ -973,16 +979,26 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Kata Sandi Baru
                 </label>
-                <input
-                  type="text"
-                  value={adminCustomPassword}
-                  onChange={(e) => setAdminCustomPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi baru (min 4 karakter)"
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 outline-none font-mono"
-                />
+                <div className="relative">
+                  <input
+                    type={showAdminCustomPassword ? 'text' : 'password'}
+                    value={adminCustomPassword}
+                    onChange={(e) => setAdminCustomPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi baru (min. 6 karakter)"
+                    required
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 outline-none font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminCustomPassword((prev) => !prev)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                    title={showAdminCustomPassword ? 'Sembunyikan' : 'Tampilkan'}
+                  >
+                    {showAdminCustomPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Sandi default sistem: <span className="font-mono text-emerald-600">guru123</span> (atau NIP)
+                  Sandi disimpan terenkripsi (PBKDF2-SHA256) dan berlaku permanen di semua perangkat.
                 </p>
               </div>
 

@@ -178,6 +178,55 @@
       },
       "required": ["id", "username", "nama", "role", "nip"]
     },
+    "UserCredential": {
+      "title": "UserCredential",
+      "description": "Hash kredensial kata sandi terenkripsi PBKDF2-SHA256 beserta salt acak per pengguna (tanpa plaintext password)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID pengguna yang sesuai dengan dokumen /users/{userId}",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "password_hash": {
+          "type": "string",
+          "description": "Hash PBKDF2-HMAC-SHA256 dalam format heksadesimal 64 karakter",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "password_salt": {
+          "type": "string",
+          "description": "Salt acak CSPRNG 16-byte dalam format heksadesimal 32 karakter",
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "password_algo": {
+          "type": "string",
+          "enum": ["pbkdf2-sha256-100k"],
+          "description": "Algoritma derivasi kunci yang digunakan"
+        },
+        "is_custom_password": {
+          "type": "boolean",
+          "description": "Penanda apakah pengguna/admin sudah mengubah kata sandi awal"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "password_hash",
+        "password_salt",
+        "password_algo",
+        "is_custom_password",
+        "updated_at"
+      ]
+    },
     "AppConfig": {
       "title": "AppConfig",
       "description": "Konfigurasi instansi sekolah dan parameter integrasi Google Spreadsheet",
@@ -277,6 +326,10 @@
     "/cptp/{cptpId}": {
       "schema": { "$ref": "#/entities/KurikulumCPTP" },
       "description": "Koleksi Bank CP, TP, ATP, dan Materi Pokok Pembelajaran SMKN 1 Sidayu"
+    },
+    "/user_credentials/{userId}": {
+      "schema": { "$ref": "#/entities/UserCredential" },
+      "description": "Koleksi hash kredensial kata sandi terenkripsi per pengguna agar perubahan sandi sinkron permanen lintas perangkat"
     }
   }
 }

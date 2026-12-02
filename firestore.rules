@@ -130,6 +130,18 @@ service cloud.firestore {
         && isValidOptionalString(data, '_updatedAt', 64);
     }
 
+    function isValidUserCredential(data) {
+      return !('password' in data.keys())
+        && data.keys().hasAll(['id', 'password_hash', 'password_salt', 'password_algo', 'is_custom_password', 'updated_at'])
+        && data.keys().hasOnly(['id', 'password_hash', 'password_salt', 'password_algo', 'is_custom_password', 'updated_at'])
+        && isValidId(data.id)
+        && data.password_hash is string && data.password_hash.size() == 64 && data.password_hash.matches('^[a-f0-9]{64}$')
+        && data.password_salt is string && data.password_salt.size() == 32 && data.password_salt.matches('^[a-f0-9]{32}$')
+        && data.password_algo == 'pbkdf2-sha256-100k'
+        && data.is_custom_password is bool
+        && isValidString(data.updated_at, 1, 64);
+    }
+
     function isValidConfig(data) {
       return data.keys().hasAll(['sekolah', 'kepala_sekolah', 'nip_kepala_sekolah'])
         && data.keys().hasOnly([
@@ -214,7 +226,26 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 5. Konfigurasi Aplikasi & Tautan Spreadsheet
+    // 5. Koleksi Hash Kredensial Pengguna (PBKDF2-SHA256 + Random Salt)
+    match /user_credentials/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && incoming().id == userId
+        && isValidUserCredential(incoming());
+
+      allow update: if isValidId(userId)
+        && incoming().id == existing().id
+        && isValidUserCredential(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'password_hash', 'password_salt', 'password_algo', 'is_custom_password', 'updated_at'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 6. Konfigurasi Aplikasi & Tautan Spreadsheet
     match /config/{configId} {
       allow get: if configId == 'main';
       allow list: if false;
@@ -225,13 +256,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 6. Dokumen Tes Koneksi Boot
+    // 7. Dokumen Tes Koneksi Boot
     match /test/{docId} {
       allow get: if isValidId(docId);
       allow list, write: if false;
     }
 
-    // 7. Koleksi Bank CP, TP, ATP & Materi Pokok Pembelajaran
+    // 8. Koleksi Bank CP, TP, ATP & Materi Pokok Pembelajaran
     match /cptp/{cptpId} {
       allow get: if isValidId(cptpId);
       allow list: if resource.data.fase in ['E', 'F', 'E/F'];

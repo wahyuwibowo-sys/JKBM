@@ -490,9 +490,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {config.spreadsheet_id && (
               <a
-                href={`https://docs.google.com/spreadsheets/d/${config.spreadsheet_id}/edit`}
+                href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(config.spreadsheet_id)}/edit`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 title="Buka Google Spreadsheet"
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-emerald-300 hover:text-emerald-200 hover:bg-emerald-950/40 transition-colors ${
                   isCollapsed ? 'justify-center px-0' : ''

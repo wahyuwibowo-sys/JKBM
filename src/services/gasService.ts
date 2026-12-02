@@ -1,4 +1,5 @@
 import { JurnalPembelajaran, UserRole } from '../types';
+import { sanitizeSafeHttpsUrl } from './firebaseService';
 
 export interface GasPingResponse {
   status: 'success' | 'error';
@@ -9,15 +10,22 @@ export interface GasPingResponse {
 }
 
 export class GasService {
+  private static assertSafeWebAppUrl(webAppUrl: string): string {
+    if (!webAppUrl || !webAppUrl.trim()) {
+      throw new Error('URL Google Apps Script Web App belum diisi.');
+    }
+    const safeUrl = sanitizeSafeHttpsUrl(webAppUrl);
+    if (!safeUrl) {
+      throw new Error('URL Google Apps Script Web App tidak valid (harus menggunakan protokol HTTPS).');
+    }
+    return safeUrl;
+  }
+
   /**
    * Test live connection to Google Apps Script Web App
    */
   static async testConnection(webAppUrl: string): Promise<GasPingResponse> {
-    if (!webAppUrl || !webAppUrl.trim()) {
-      throw new Error('URL Google Apps Script Web App belum diisi.');
-    }
-
-    const cleanUrl = webAppUrl.trim();
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
     const url = cleanUrl.includes('?') ? `${cleanUrl}&action=ping` : `${cleanUrl}?action=ping`;
 
     const res = await fetch(url, {
@@ -39,7 +47,7 @@ export class GasService {
    * Fetch all data from Google Apps Script
    */
   static async fetchAllData(webAppUrl: string): Promise<any> {
-    const cleanUrl = webAppUrl.trim();
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
     const url = cleanUrl.includes('?') ? `${cleanUrl}&action=getAllData` : `${cleanUrl}?action=getAllData`;
 
     const res = await fetch(url);
@@ -57,7 +65,8 @@ export class GasService {
    * Submit journal to Apps Script backend
    */
   static async submitJournal(webAppUrl: string, journal: JurnalPembelajaran): Promise<any> {
-    const res = await fetch(webAppUrl.trim(), {
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
+    const res = await fetch(cleanUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8', // text/plain prevents CORS preflight in Apps Script
@@ -81,7 +90,8 @@ export class GasService {
     webAppUrl: string,
     payload: { id: string; status: 'Disetujui' | 'Revisi'; catatan_supervisi: string; validator_nama: string }
   ): Promise<any> {
-    const res = await fetch(webAppUrl.trim(), {
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
+    const res = await fetch(cleanUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8',
@@ -105,7 +115,8 @@ export class GasService {
     webAppUrl: string,
     payload: { id: string; nip: string; newRole: UserRole }
   ): Promise<any> {
-    const res = await fetch(webAppUrl.trim(), {
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
+    const res = await fetch(cleanUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8',
@@ -129,7 +140,8 @@ export class GasService {
     webAppUrl: string,
     payload: { userId?: string; kode_guru?: number; nip?: string; mapels: string[] }
   ): Promise<any> {
-    const res = await fetch(webAppUrl.trim(), {
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
+    const res = await fetch(cleanUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8',
@@ -154,10 +166,11 @@ export class GasService {
     payload: { base64: string; filename?: string; jurnalId?: string; guruNama?: string },
     timeoutMs: number = 7000
   ): Promise<{ status: string; url?: string; driveUrl?: string; fileId?: string; message?: string }> {
+    const cleanUrl = this.assertSafeWebAppUrl(webAppUrl);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(webAppUrl.trim(), {
+      const res = await fetch(cleanUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'text/plain;charset=utf-8',

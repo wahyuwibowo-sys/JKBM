@@ -24,6 +24,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import { INITIAL_CP_TP } from '../data/initialDatabase';
 import { AppConfig, DeepLearningData, JurnalPembelajaran, KurikulumCPTP, User, UserRole } from '../types';
 import { auth } from './googleAuthService';
+import { UserCredentialRecord } from '../utils/passwordCrypto';
 
 // Initialize Firebase App (singleton)
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -673,7 +674,6 @@ export async function syncUsersFromFirebase(
           id,
           kode_guru: remote.kode_guru,
           username: remote.username,
-          password: remote.role === 'admin' ? 'admin123' : remote.role === 'kepsek' ? 'kepsek123' : 'guru123',
           nama: remote.nama,
           gelar: remote.gelar,
           email: remote.email || '',
@@ -700,6 +700,27 @@ export async function syncUsersFromFirebase(
   }
 }
 
+export function sanitizeSafeHttpsUrl(rawUrl?: string): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+export function sanitizeSpreadsheetId(rawId?: string): string {
+  if (!rawId || typeof rawId !== 'string') return '';
+  const trimmed = rawId.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  const candidate = match ? match[1] : trimmed;
+  return /^[a-zA-Z0-9_-]{5,200}$/.test(candidate) ? candidate : '';
+}
+
 // Sync shared AppConfig (/config/main)
 export async function syncConfigToFirebase(config: AppConfig): Promise<boolean> {
   const path = 'config/main';
@@ -707,8 +728,8 @@ export async function syncConfigToFirebase(config: AppConfig): Promise<boolean> 
     sekolah: clampString(config.sekolah || 'SMKN 1 Sidayu Gresik', 200),
     kepala_sekolah: clampString(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd', 200),
     nip_kepala_sekolah: clampString(cleanNipValue(config.nip_kepala_sekolah), 32),
-    gas_web_app_url: clampString(config.gas_web_app_url || '', 500),
-    spreadsheet_id: clampString(config.spreadsheet_id || '', 200),
+    gas_web_app_url: clampString(sanitizeSafeHttpsUrl(config.gas_web_app_url), 500),
+    spreadsheet_id: clampString(sanitizeSpreadsheetId(config.spreadsheet_id), 200),
     lock_timeout_ms: clampInt(config.lock_timeout_ms || 15000, 1000, 120000),
     tahun_ajaran: clampString(config.tahun_ajaran || '', 50),
     semester: clampString(config.semester || '', 30),
@@ -766,8 +787,13 @@ export async function loadConfigFromFirebase(
     if (remote.sekolah) patch.sekolah = remote.sekolah;
     if (remote.kepala_sekolah) patch.kepala_sekolah = remote.kepala_sekolah;
     if (remote.nip_kepala_sekolah) patch.nip_kepala_sekolah = cleanNipValue(remote.nip_kepala_sekolah);
-    if (remote.gas_web_app_url) patch.gas_web_app_url = remote.gas_web_app_url;
-    if (remote.spreadsheet_id !== undefined) patch.spreadsheet_id = remote.spreadsheet_id;
+    if (remote.gas_web_app_url) {
+      const safeGas = sanitizeSafeHttpsUrl(remote.gas_web_app_url);
+      if (safeGas) patch.gas_web_app_url = safeGas;
+    }
+    if (remote.spreadsheet_id !== undefined) {
+      patch.spreadsheet_id = sanitizeSpreadsheetId(remote.spreadsheet_id);
+    }
     if (remote.tahun_ajaran) patch.tahun_ajaran = remote.tahun_ajaran;
     if (remote.semester) patch.semester = remote.semester;
     if (remote.logo_url) patch.logo_url = remote.logo_url;
@@ -1300,6 +1326,147 @@ export function subscribeToFirestoreCPTP(
   } catch (err) {
     console.warn('[Firebase] Gagal mengaktifkan listener Bank CP/TP:', err);
     return () => {};
+  }
+}
+
+// =====================================================================
+// KREDENSIAL HASH TERENKRIPSI (/user_credentials/{userId}) SYNC
+// =====================================================================
+
+const PENDING_CREDS_QUEUE_KEY = 'ejurnal_pending_creds_v1';
+
+export function getPendingCredentialSyncQueue(): Record<string, UserCredentialRecord> {
+  try {
+    const raw = localStorage.getItem(PENDING_CREDS_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePendingCredentialSyncQueue(queue: Record<string, UserCredentialRecord>): void {
+  try {
+    localStorage.setItem(PENDING_CREDS_QUEUE_KEY, JSON.stringify(queue));
+  } catch {}
+}
+
+export function enqueuePendingCredentialSync(cred: UserCredentialRecord): void {
+  if (!cred?.id) return;
+  const queue = getPendingCredentialSyncQueue();
+  queue[cred.id] = cred;
+  savePendingCredentialSyncQueue(queue);
+}
+
+function dequeuePendingCredentialSync(userId: string): void {
+  if (!userId) return;
+  const queue = getPendingCredentialSyncQueue();
+  if (userId in queue) {
+    delete queue[userId];
+    savePendingCredentialSyncQueue(queue);
+  }
+}
+
+export function sanitizeCredentialForFirestore(
+  cred: UserCredentialRecord
+): UserCredentialRecord {
+  const cleanId = clampString(cred.id, 128).replace(/[^a-zA-Z0-9_\-]/g, '-');
+  return {
+    id: cleanId,
+    password_hash: clampString(cred.password_hash.toLowerCase(), 128),
+    password_salt: clampString(cred.password_salt.toLowerCase(), 64),
+    password_algo: 'pbkdf2-sha256-100k',
+    is_custom_password: Boolean(cred.is_custom_password),
+    updated_at: clampString(cred.updated_at || new Date().toISOString(), 64),
+  };
+}
+
+export async function syncCredentialToFirebase(cred: UserCredentialRecord): Promise<boolean> {
+  if (!cred?.id || !cred.password_hash || !cred.password_salt) return false;
+  const payload = sanitizeCredentialForFirestore(cred);
+  enqueuePendingCredentialSync(payload);
+  const path = `user_credentials/${payload.id}`;
+
+  try {
+    await setDoc(doc(db, 'user_credentials', payload.id), payload);
+    dequeuePendingCredentialSync(payload.id);
+    return true;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+      try {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+}
+
+export async function flushPendingCredentialSyncs(): Promise<number> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+  const queue = getPendingCredentialSyncQueue();
+  const items = Object.values(queue);
+  if (items.length === 0) return 0;
+
+  let flushed = 0;
+  for (const item of items) {
+    const ok = await syncCredentialToFirebase(item);
+    if (ok) flushed++;
+    else break;
+  }
+  return flushed;
+}
+
+export async function fetchCredentialFromFirebase(
+  userId: string
+): Promise<UserCredentialRecord | null> {
+  if (!userId) return null;
+  const cleanId = clampString(userId, 128).replace(/[^a-zA-Z0-9_\-]/g, '-');
+  if (!cleanId) return null;
+  const path = `user_credentials/${cleanId}`;
+
+  try {
+    let snap;
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), 4000)
+      );
+      snap = await Promise.race([
+        getDocFromServer(doc(db, 'user_credentials', cleanId)),
+        timeoutPromise,
+      ]);
+    } catch {
+      snap = await getDoc(doc(db, 'user_credentials', cleanId));
+    }
+    if (!snap.exists()) return null;
+    const data = snap.data() as Partial<UserCredentialRecord>;
+    if (
+      typeof data?.id === 'string' &&
+      typeof data?.password_hash === 'string' &&
+      typeof data?.password_salt === 'string' &&
+      data.password_hash.length === 64 &&
+      data.password_salt.length === 32
+    ) {
+      return {
+        id: data.id,
+        password_hash: data.password_hash,
+        password_salt: data.password_salt,
+        password_algo: 'pbkdf2-sha256-100k',
+        is_custom_password: Boolean(data.is_custom_password),
+        updated_at: typeof data.updated_at === 'string' ? data.updated_at : new Date(0).toISOString(),
+      };
+    }
+    return null;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch {}
+    }
+    return null;
   }
 }
 

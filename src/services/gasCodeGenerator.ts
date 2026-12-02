@@ -113,7 +113,7 @@ function setupSheetUser(ss) {
 
   const users = ${usersJson};
   users.forEach(u => {
-    const defaultPass = u.password || (u.role === 'admin' ? 'admin123' : u.role === 'kepsek' ? 'kepsek123' : 'guru123');
+    const defaultPass = u.role === 'admin' ? 'admin123' : u.role === 'kepsek' ? 'kepsek123' : 'guru123';
     sh.appendRow([
       u.id,
       u.kode_guru || "-",
@@ -356,8 +356,8 @@ function doGet(e) {
     '<div class="info-box">' +
     '<strong>Status Server:</strong> Google Spreadsheet & Apps Script Terhubung.<br>' +
     '<strong>Jurnal Tersimpan:</strong> ' + totalJurnal + ' entri.<br>' +
-    '<strong>Kata Sandi Default Guru:</strong> <code>guru123</code> (Username: NIP)<br>' +
-    '<strong>Admin:</strong> <code>admin.kurikulum</code> &bull; <strong>Kepsek:</strong> <code>kepsek.sidayu</code>' +
+    '<strong>Kata Sandi Awal Guru:</strong> <code>guru123</code> (Segera ubah setelah login pertama)<br>' +
+    '<strong>Petunjuk:</strong> Gunakan NIP atau Username resmi Bapak/Ibu Guru saat masuk aplikasi.' +
     '</div>' +
     '<div class="guide-title">Informasi Integrasi Guru:</div>' +
     '<div class="guide-item"><span>&bull;</span><span>Web App ini melayani pengiriman jurnal dan validasi kepala sekolah langsung ke Google Drive.</span></div>' +
@@ -689,16 +689,7 @@ function handleLogin(ss, payload) {
     }
 
     if (isUserMatch) {
-      const defaultRolePass = rowRole === 'admin' ? 'admin123' : rowRole === 'kepsek' ? 'kepsek123' : 'guru123';
-      const isPassMatch = (
-        pass === rowPassword ||
-        pass === defaultRolePass ||
-        pass === 'guru123' ||
-        pass === '123456' ||
-        pass === '12345678' ||
-        pass === 'smkn1sidayu' ||
-        (rowNipDigits && pass === rowNipDigits)
-      );
+      const isPassMatch = Boolean(rowPassword) && pass === rowPassword;
 
       if (isPassMatch) {
         return {
@@ -715,7 +706,7 @@ function handleLogin(ss, payload) {
           }
         };
       } else {
-        return { status: "error", message: "Kata sandi salah. Gunakan sandi default 'guru123'." };
+        return { status: "error", message: "Identitas atau kata sandi tidak sesuai. Hubungi Admin jika lupa sandi." };
       }
     }
   }

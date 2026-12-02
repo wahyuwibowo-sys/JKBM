@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { User } from '../../types';
 import { StorageService } from '../../services/storageService';
-import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle, X, Shield } from 'lucide-react';
+import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
@@ -25,19 +25,30 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleClose = () => {
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError(null);
+    onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    // Verify current password if user has one
-    const currentPass = currentUser.password || (currentUser.role === 'admin' ? 'admin123' : currentUser.role === 'kepsek' ? 'kepsek123' : 'guru123');
-    if (oldPassword.trim() !== currentPass && oldPassword.trim() !== 'guru123' && oldPassword.trim() !== 'admin123' && oldPassword.trim() !== 'kepsek123') {
-      setError('Kata sandi saat ini yang Anda masukkan salah.');
+    if (!oldPassword.trim()) {
+      setError('Harap masukkan kata sandi saat ini.');
       return;
     }
 
-    if (newPassword.trim().length < 4) {
-      setError('Kata sandi baru minimal 4 karakter.');
+    if (newPassword.trim().length < 6) {
+      setError('Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+
+    if (newPassword.trim() === oldPassword.trim()) {
+      setError('Kata sandi baru harus berbeda dari kata sandi saat ini.');
       return;
     }
 
@@ -47,17 +58,28 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const res = StorageService.updateUserPassword(currentUser.id, newPassword);
+    try {
+      const isOldValid = await StorageService.verifyUserPassword(currentUser.id, oldPassword);
+      if (!isOldValid) {
+        setError('Kata sandi saat ini yang Anda masukkan salah.');
+        return;
+      }
+
+      const res = await StorageService.updateUserPassword(currentUser.id, newPassword);
       if (res.success) {
-        setIsSubmitting(false);
+        setOldPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
         onSuccess();
         onClose();
       } else {
         setError(res.message);
-        setIsSubmitting(false);
       }
-    }, 250);
+    } catch {
+      setError('Gagal memperbarui kata sandi. Silakan coba lagi.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -75,7 +97,8 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleClose}
             className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -99,8 +122,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               type={showPassword ? 'text' : 'password'}
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
-              placeholder="Masukkan sandi saat ini (default: guru123)"
+              placeholder="Masukkan kata sandi saat ini"
               required
+              autoComplete="current-password"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 outline-none font-mono"
             />
           </div>
@@ -113,8 +137,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               type={showPassword ? 'text' : 'password'}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimal 4 karakter"
+              placeholder="Minimal 6 karakter"
               required
+              autoComplete="new-password"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 outline-none font-mono"
             />
           </div>
@@ -129,6 +154,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Ketik ulang kata sandi baru"
               required
+              autoComplete="new-password"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 outline-none font-mono"
             />
           </div>
@@ -137,18 +163,18 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="flex items-center gap-1.5 text-emerald-600 hover:text-emerald-800 font-bold"
+              className="flex items-center gap-1.5 text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer"
             >
               {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               <span>{showPassword ? 'Sembunyikan' : 'Tampilkan sandi'}</span>
             </button>
-            <span>Min. 4 karakter</span>
+            <span>Min. 6 karakter</span>
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold cursor-pointer"
             >
               Batal

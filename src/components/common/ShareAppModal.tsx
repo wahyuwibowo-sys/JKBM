@@ -54,14 +54,12 @@ Silakan akses aplikasi E-Jurnal untuk pengisian jurnal kegiatan belajar mengajar
 🌐 *Link Aplikasi:*
 ${currentUrl}
 
-🔑 *Panduan Login Awal:*
-• *Username:* Username masing-masing atau Nomor NIP (tersedia daftar di menu pencarian login)
-• *Kata Sandi Default:* \`guru123\`
-• *Admin:* \`admin.kurikulum\` (Sandi: \`admin123\`)
-• *Kepala Sekolah:* \`kepsek.sidayu\` (Sandi: \`kepsek123\`)
+🔑 *Panduan Login Guru:*
+• *Username / NIP:* Username masing-masing atau Nomor NIP Bapak/Ibu Guru
+• *Kata Sandi Awal Guru:* \`guru123\`
 
 📱 Dapat diakses lancar melalui HP/Smartphone maupun Laptop.
-_Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil pojok kanan atas._`;
+_Demi keamanan akun, mohon segera ubah kata sandi setelah berhasil masuk melalui menu Pengaturan Akun._`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(currentUrl);
@@ -93,10 +91,7 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
     a.click();
   };
 
-  const handleShareWhatsApp = () => {
-    const encoded = encodeURIComponent(shareMessage);
-    window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank');
-  };
+  const whatsappShareUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage)}`;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
@@ -223,17 +218,19 @@ _Bapak/Ibu dapat mengubah kata sandi setelah berhasil masuk pada menu profil poj
                       Kirim Pesan WhatsApp ke Grup Guru
                     </h4>
                     <p className="text-xs text-emerald-800/80 mt-0.5">
-                      Format pesan sudah rapi lengkap dengan panduan username & kata sandi default.
+                      Format pesan sudah rapi khusus panduan login Bapak/Ibu Guru.
                     </p>
                   </div>
                 </div>
-                <button
-                  onClick={handleShareWhatsApp}
+                <a
+                  href={whatsappShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs shrink-0 transition-all active:scale-95"
                 >
                   <Send className="w-4 h-4" />
                   Buka WhatsApp
-                </button>
+                </a>
               </div>
 
               {/* Preview Format Teks Pengumuman */}
