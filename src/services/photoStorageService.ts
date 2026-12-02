@@ -179,6 +179,70 @@ export async function backfillIdbPhotoToCloud(
   }
 }
 
+const BACKFILLED_PHOTOS_KEY = 'ejurnal_backfilled_photos_v1';
+const sessionBackfillChecked = new Set<string>();
+let isBackfillRunning = false;
+
+function getBackfilledPhotoSet(): Set<string> {
+  try {
+    const raw = localStorage.getItem(BACKFILLED_PHOTOS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markPhotoAsBackfilled(photoId: string): void {
+  try {
+    const set = getBackfilledPhotoSet();
+    set.add(photoId);
+    const trimmed = Array.from(set).slice(-300);
+    localStorage.setItem(BACKFILLED_PHOTOS_KEY, JSON.stringify(trimmed));
+  } catch {}
+}
+
+/**
+ * Secara otomatis menyinkronkan foto lama (idb://) yang masih tersimpan di IndexedDB lokal browser ini
+ * ke koleksi cloud Firestore /jurnal_photos agar bisa dibuka oleh Kepala Sekolah & perangkat lain.
+ */
+export async function autoBackfillLocalIdbPhotos(
+  journals: Array<{ id: string; dokumentasi?: string[] }>
+): Promise<void> {
+  if (isBackfillRunning || typeof window === 'undefined' || !window.indexedDB) return;
+  if (!Array.isArray(journals) || journals.length === 0) return;
+
+  const alreadyBackfilled = getBackfilledPhotoSet();
+  const candidates: Array<{ cleanId: string; ref: string; jurnalId: string }> = [];
+
+  for (const j of journals) {
+    if (!j?.id || !Array.isArray(j.dokumentasi)) continue;
+    for (const ref of j.dokumentasi) {
+      if (typeof ref !== 'string' || !ref.startsWith('idb://')) continue;
+      const cleanId = ref.replace(/^idb:\/\//, '').trim();
+      if (!cleanId || alreadyBackfilled.has(cleanId) || sessionBackfillChecked.has(cleanId)) continue;
+      sessionBackfillChecked.add(cleanId);
+      candidates.push({ cleanId, ref, jurnalId: j.id });
+    }
+  }
+
+  if (candidates.length === 0) return;
+
+  isBackfillRunning = true;
+  try {
+    for (const item of candidates) {
+      const ok = await backfillIdbPhotoToCloud(item.ref, item.jurnalId);
+      if (ok) {
+        markPhotoAsBackfilled(item.cleanId);
+      }
+    }
+  } catch {
+    // Non-fatal background backfill
+  } finally {
+    isBackfillRunning = false;
+  }
+}
+
 export interface UploadPhotoResult {
   url: string;
   provider: 'firebase' | 'gdrive_gas' | 'gdrive_oauth' | 'firestore' | 'indexeddb';

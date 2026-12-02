@@ -181,6 +181,8 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
       }
     }
 
+    setResolvedSrc('');
+    setIsLoading(false);
     setHasFailed(true);
     if (onError) onError(e);
   };
@@ -198,13 +200,23 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
       );
     }
     if (hasFailed) {
+      const isLegacyLocalOnly = Boolean(src && src.startsWith('idb://'));
       return (
         <div
-          className={`flex flex-col items-center justify-center bg-slate-50 text-slate-400 text-[10px] font-medium p-2 border border-dashed border-slate-200 rounded ${className || ''}`}
+          className={`flex flex-col items-center justify-center bg-slate-50 text-slate-400 text-[10px] font-medium p-2 border border-dashed border-slate-200 rounded text-center ${className || ''}`}
           style={style}
+          title={
+            isLegacyLocalOnly
+              ? 'Foto lama tersimpan lokal di browser pengunggah. Buka aplikasi dari browser asal atau edit jurnal untuk unggah ulang ke cloud.'
+              : 'Foto dokumentasi tidak tersedia'
+          }
         >
-          <ImageIcon className="w-4 h-4 mb-1 opacity-60" />
-          <span>Foto dokumentasi tidak tersedia</span>
+          <ImageIcon className="w-4 h-4 mb-1 opacity-60 shrink-0" />
+          <span>
+            {isLegacyLocalOnly
+              ? 'Foto lokal perangkat pengunggah'
+              : 'Foto dokumentasi tidak tersedia'}
+          </span>
         </div>
       );
     }

@@ -40,6 +40,7 @@ import {
   flushPendingCptpSyncs,
   flushPendingCredentialSyncs,
 } from './services/firebaseService';
+import { autoBackfillLocalIdbPhotos } from './services/photoStorageService';
 
 export default function App() {
   const [config, setConfig] = useState<AppConfig>(StorageService.getConfig());
@@ -148,6 +149,7 @@ export default function App() {
       (list) => StorageService.saveJurnalList(list),
       (merged) => {
         setJournals(merged);
+        autoBackfillLocalIdbPhotos(merged).catch(() => {});
       }
     );
 

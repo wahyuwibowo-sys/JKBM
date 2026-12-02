@@ -28,17 +28,13 @@ service cloud.firestore {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
-    function isValidDeepLearningLevel(val) {
-      return val in ['Sangat Terlihat', 'Terlihat', 'Cukup', 'Belum Terlihat'];
-    }
-
     function isValidDeepLearningMap(dl) {
       return dl is map
         && dl.keys().hasAll(['mindful', 'meaningful', 'joyful'])
         && dl.keys().hasOnly(['mindful', 'meaningful', 'joyful'])
-        && isValidDeepLearningLevel(dl.mindful)
-        && isValidDeepLearningLevel(dl.meaningful)
-        && isValidDeepLearningLevel(dl.joyful);
+        && dl.mindful in ['Sangat Terlihat', 'Terlihat', 'Cukup', 'Belum Terlihat']
+        && dl.meaningful in ['Sangat Terlihat', 'Terlihat', 'Cukup', 'Belum Terlihat']
+        && dl.joyful in ['Sangat Terlihat', 'Terlihat', 'Cukup', 'Belum Terlihat'];
     }
 
     function isValidKehadiranMap(k) {
@@ -50,7 +46,7 @@ service cloud.firestore {
         && k.izin is number && k.izin >= 0 && k.izin <= 500
         && k.alpa is number && k.alpa >= 0 && k.alpa <= 500
         && k.total is number && k.total >= 0 && k.total <= 500
-        && isValidOptionalString(k, 'keterangan', 500);
+        && (!('keterangan' in k) || (k.keterangan is string && k.keterangan.size() <= 500));
     }
 
     function isValidRefleksiMap(r) {
@@ -58,13 +54,13 @@ service cloud.firestore {
         && r.keys().hasAll(['ketercapaian', 'kendala', 'tindak_lanjut', 'catatan_guru', 'narasi_refleksi'])
         && r.keys().hasOnly(['ketercapaian', 'kendala', 'tindak_lanjut', 'catatan_guru', 'narasi_refleksi'])
         && r.ketercapaian in ['Sangat Baik', 'Baik', 'Cukup', 'Perlu Tindak Lanjut']
-        && isValidString(r.kendala, 0, 500)
-        && isValidString(r.tindak_lanjut, 0, 500)
-        && isValidString(r.catatan_guru, 0, 2000)
-        && isValidString(r.narasi_refleksi, 0, 4000);
+        && r.kendala is string && r.kendala.size() <= 500
+        && r.tindak_lanjut is string && r.tindak_lanjut.size() <= 500
+        && r.catatan_guru is string && r.catatan_guru.size() <= 2000
+        && r.narasi_refleksi is string && r.narasi_refleksi.size() <= 4000;
     }
 
-    function isValidJurnal(data) {
+    function isValidJurnalCore(data) {
       return data.keys().hasAll([
           'id', 'timestamp', 'tanggal', 'guru_nip', 'guru_nama',
           'mapel', 'kelas', 'materi', 'kehadiran', 'aktivitas',
@@ -77,36 +73,41 @@ service cloud.firestore {
           'supervisi_deep_learning', 'tanggal_validasi', 'validator_nama',
           'qr_token', 'last_saved_by', '_syncedAt'
         ])
-        && isValidId(data.id)
-        && isValidString(data.timestamp, 1, 64)
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64
         && data.tanggal is string && data.tanggal.size() == 10 && data.tanggal.matches('^\\d{4}-\\d{2}-\\d{2}$')
-        && isValidOptionalString(data, 'alokasi_waktu', 64)
-        && isValidOptionalString(data, 'jadwal_id', 100)
-        && isValidString(data.guru_nip, 1, 32)
-        && isValidString(data.guru_nama, 1, 200)
-        && isValidString(data.mapel, 1, 200)
-        && isValidString(data.kelas, 1, 100)
-        && isValidString(data.materi, 1, 2000)
-        && isValidOptionalString(data, 'cp', 4000)
-        && isValidOptionalString(data, 'tp', 4000)
-        && isValidOptionalString(data, 'atp', 4000)
-        && isValidKehadiranMap(data.kehadiran)
-        && data.aktivitas is list
-        && data.aktivitas.size() <= 15
-        && (data.aktivitas.size() == 0 || isValidString(data.aktivitas[0], 0, 100))
+        && data.guru_nip is string && data.guru_nip.size() >= 1 && data.guru_nip.size() <= 32
+        && data.guru_nama is string && data.guru_nama.size() >= 1 && data.guru_nama.size() <= 200
+        && data.mapel is string && data.mapel.size() >= 1 && data.mapel.size() <= 200
+        && data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 100
+        && data.materi is string && data.materi.size() >= 1 && data.materi.size() <= 2000
+        && data.qr_token is string && data.qr_token.size() >= 1 && data.qr_token.size() <= 256
+        && data.status in ['Draft', 'Menunggu Validasi', 'Disetujui', 'Revisi']
+        && data.aktivitas is list && data.aktivitas.size() <= 15
+        && (data.aktivitas.size() == 0 || (data.aktivitas[0] is string && data.aktivitas[0].size() <= 100))
+        && data.dokumentasi is list && data.dokumentasi.size() <= 5
+        && (data.dokumentasi.size() == 0 || (data.dokumentasi[0] is string && data.dokumentasi[0].size() <= 2000));
+    }
+
+    function isValidJurnalOptional(data) {
+      return isValidKehadiranMap(data.kehadiran)
         && isValidDeepLearningMap(data.deep_learning)
         && isValidRefleksiMap(data.refleksi)
-        && data.dokumentasi is list
-        && data.dokumentasi.size() <= 5
-        && (data.dokumentasi.size() == 0 || isValidString(data.dokumentasi[0], 0, 2000))
-        && data.status in ['Draft', 'Menunggu Validasi', 'Disetujui', 'Revisi']
-        && isValidOptionalString(data, 'catatan_supervisi', 2000)
+        && (!('alokasi_waktu' in data) || (data.alokasi_waktu is string && data.alokasi_waktu.size() <= 64))
+        && (!('jadwal_id' in data) || (data.jadwal_id is string && data.jadwal_id.size() <= 100))
+        && (!('cp' in data) || (data.cp is string && data.cp.size() <= 4000))
+        && (!('tp' in data) || (data.tp is string && data.tp.size() <= 4000))
+        && (!('atp' in data) || (data.atp is string && data.atp.size() <= 4000))
+        && (!('catatan_supervisi' in data) || (data.catatan_supervisi is string && data.catatan_supervisi.size() <= 2000))
         && (!('supervisi_deep_learning' in data) || isValidDeepLearningMap(data.supervisi_deep_learning))
-        && isValidOptionalString(data, 'tanggal_validasi', 64)
-        && isValidOptionalString(data, 'validator_nama', 200)
-        && isValidString(data.qr_token, 1, 256)
-        && isValidOptionalString(data, 'last_saved_by', 64)
-        && isValidOptionalString(data, '_syncedAt', 64);
+        && (!('tanggal_validasi' in data) || (data.tanggal_validasi is string && data.tanggal_validasi.size() <= 64))
+        && (!('validator_nama' in data) || (data.validator_nama is string && data.validator_nama.size() <= 200))
+        && (!('last_saved_by' in data) || (data.last_saved_by is string && data.last_saved_by.size() <= 64))
+        && (!('_syncedAt' in data) || (data._syncedAt is string && data._syncedAt.size() <= 64));
+    }
+
+    function isValidJurnal(data) {
+      return isValidJurnalCore(data) && isValidJurnalOptional(data);
     }
 
     function isValidUser(data) {
@@ -210,7 +211,7 @@ service cloud.firestore {
 
       allow update: if isValidId(jurnalId)
         && incoming().id == existing().id
-        && (incoming().guru_nip == existing().guru_nip || existing().guru_nip.matches('.*[^0-9\\-].*'))
+        && (incoming().guru_nip == existing().guru_nip || existing().guru_nip == '-')
         && isValidJurnal(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'timestamp', 'tanggal', 'alokasi_waktu', 'jadwal_id', 'guru_nip', 'guru_nama', 'mapel', 'kelas',
