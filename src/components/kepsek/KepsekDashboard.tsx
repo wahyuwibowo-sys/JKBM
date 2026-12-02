@@ -41,6 +41,7 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
 }) => {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
 
   const totalJurnal = journals.length;
   const pendingJurnal = journals.filter((j) => j.status === 'Menunggu Validasi');
@@ -59,22 +60,12 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
     const targetJournals = mode === 'today' ? (todayPendingJurnal.length > 0 ? todayPendingJurnal : pendingJurnal) : pendingJurnal;
     if (targetJournals.length === 0) return;
 
-    const confirmMsg = mode === 'today' && todayPendingJurnal.length > 0
-      ? `Validasi & tanda tangani 1-klik ${todayPendingJurnal.length} jurnal guru masuk hari ini (${todayStr})?`
-      : `Validasi & tanda tangani 1-klik seluruh ${pendingJurnal.length} jurnal guru yang menunggu supervisi?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
+    setErrorToast(null);
     setIsProcessing(true);
     const ids = targetJournals.map((j) => j.id);
     const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
 
-    const res = StorageService.batchUpdateJurnalValidasi(
-      ids,
-      'Disetujui',
-      'Pembelajaran telah disupervisi dan disetujui secara resmi oleh Kepala Sekolah.',
-      kepsekNameWithTitle
-    );
+    const res = StorageService.batchAutoValidateJurnals(ids, kepsekNameWithTitle);
     setIsProcessing(false);
 
     if (res.success) {
@@ -84,12 +75,13 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
         origin: { y: 0.5 },
       });
       setSuccessToast(
-        `⚡ Berhasil! ${res.updatedCount} Jurnal Pembelajaran berhasil divalidasi dan ditandatangani elektronik dalam 1-Klik!`
+        `⚡ Berhasil! ${res.updatedCount} Jurnal Pembelajaran langsung divalidasi & diisi otomatis Catatan Supervisi Generatif + Penilaian Deep Learning + QR Resmi dalam 1-Klik!`
       );
-      setTimeout(() => setSuccessToast(null), 6000);
+      setTimeout(() => setSuccessToast(null), 6500);
       if (onRefreshData) onRefreshData();
     } else {
-      alert(res.error || 'Gagal memproses validasi.');
+      setErrorToast(res.error || 'Gagal memproses validasi otomatis.');
+      setTimeout(() => setErrorToast(null), 5000);
     }
   };
 
@@ -104,6 +96,21 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
           </div>
           <button
             onClick={() => setSuccessToast(null)}
+            className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {errorToast && (
+        <div className="p-4 rounded-2xl bg-rose-600 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-white shrink-0" />
+            <span>{errorToast}</span>
+          </div>
+          <button
+            onClick={() => setErrorToast(null)}
             className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -159,7 +166,7 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
                 </span>
               </div>
               <p className="text-xs text-purple-100 mt-1 max-w-xl">
-                Cukup 1 kali klik, seluruh jurnal guru yang masuk hari ini langsung tervalidasi, ditandatangani elektronik, dan diterbitkan QR Code resmi tanpa membuka satu per satu.
+                Cukup 1 kali klik, sistem auto-generatif langsung mengisi catatan supervisi &amp; penilaian Deep Learning unik per jurnal, menandatangani elektronik, dan menerbitkan QR Code resmi.
               </p>
             </div>
           </div>

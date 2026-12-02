@@ -22,6 +22,8 @@ import { formatTanggalDMY } from '../../utils/dateFormatter';
 import {
   generateCatatanSupervisi,
   generateBatchCatatanSupervisi,
+  generateAutoSupervisiPayload,
+  generateAutoSupervisiDeepLearning,
   SUPERVISI_PRESETS,
 } from '../../utils/narrativeGenerator';
 import { ResolvedPhotoImg } from '../common/ResolvedPhotoImg';
@@ -55,16 +57,19 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
   const [supervisiMeaningful, setSupervisiMeaningful] = useState<DeepLearningLevel>('Sangat Terlihat');
   const [supervisiJoyful, setSupervisiJoyful] = useState<DeepLearningLevel>('Sangat Terlihat');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   // Batch Validation State for Kepala Sekolah
   const [showBatchModal, setShowBatchModal] = useState<boolean>(false);
   const [batchTarget, setBatchTarget] = useState<'all' | 'today'>('today');
+  const [batchMode, setBatchMode] = useState<'auto_unique' | 'uniform'>('auto_unique');
   const [batchCatatan, setBatchCatatan] = useState<string>(
     'Pembelajaran telah disupervisi dan disetujui sesuai standar kurikulum SMK Negeri 1 Sidayu Gresik.'
   );
   const [isBatchProcessing, setIsBatchProcessing] = useState<boolean>(false);
   const [batchToast, setBatchToast] = useState<string | null>(null);
+  const [batchError, setBatchError] = useState<string | null>(null);
 
   const pendingJournals = journals.filter((j) => j.status === 'Menunggu Validasi');
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -74,15 +79,29 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
     ? todayPendingJournals
     : pendingJournals;
 
+  const openJournalForReview = React.useCallback((j: JurnalPembelajaran) => {
+    setReviewingJournal(j);
+    setModalError(null);
+    if (j.catatan_supervisi && j.catatan_supervisi.trim() !== '') {
+      setCatatanSupervisi(j.catatan_supervisi);
+      const fallbackDL = generateAutoSupervisiDeepLearning(j);
+      setSupervisiMindful(j.supervisi_deep_learning?.mindful || fallbackDL.mindful);
+      setSupervisiMeaningful(j.supervisi_deep_learning?.meaningful || fallbackDL.meaningful);
+      setSupervisiJoyful(j.supervisi_deep_learning?.joyful || fallbackDL.joyful);
+    } else {
+      const generated = generateAutoSupervisiPayload(j);
+      setCatatanSupervisi(generated.catatan_supervisi);
+      setSupervisiMindful(j.supervisi_deep_learning?.mindful || generated.supervisi_deep_learning.mindful);
+      setSupervisiMeaningful(j.supervisi_deep_learning?.meaningful || generated.supervisi_deep_learning.meaningful);
+      setSupervisiJoyful(j.supervisi_deep_learning?.joyful || generated.supervisi_deep_learning.joyful);
+    }
+  }, []);
+
   React.useEffect(() => {
     if (selectedJournalForReview) {
-      setReviewingJournal(selectedJournalForReview);
-      setCatatanSupervisi(selectedJournalForReview.catatan_supervisi || '');
-      setSupervisiMindful(selectedJournalForReview.supervisi_deep_learning?.mindful || 'Terlihat');
-      setSupervisiMeaningful(selectedJournalForReview.supervisi_deep_learning?.meaningful || 'Sangat Terlihat');
-      setSupervisiJoyful(selectedJournalForReview.supervisi_deep_learning?.joyful || 'Sangat Terlihat');
+      openJournalForReview(selectedJournalForReview);
     }
-  }, [selectedJournalForReview]);
+  }, [selectedJournalForReview, openJournalForReview]);
 
   const filtered = journals.filter((j) => {
     const matchesTab = activeTab === 'Semua' ? true : j.status === activeTab;
@@ -96,32 +115,17 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
     return matchesTab && matchesQuery;
   });
 
-  // Direct 1-Click batch validation (Instant)
+  // Direct 1-Click auto-generative batch validation (Instant)
   const handleInstantBatchApprove = (target: 'today' | 'all') => {
     const listToApprove = target === 'today' ? (todayPendingJournals.length > 0 ? todayPendingJournals : pendingJournals) : pendingJournals;
     if (listToApprove.length === 0) return;
 
-    const confirmMsg = target === 'today' && todayPendingJournals.length > 0
-      ? `Validasi & terbitkan tanda tangan elektronik 1-klik untuk ${todayPendingJournals.length} jurnal guru masuk hari ini (${todayStr})?`
-      : `Validasi & terbitkan tanda tangan elektronik 1-klik untuk seluruh ${pendingJournals.length} jurnal yang menunggu supervisi?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
+    setBatchError(null);
     setIsBatchProcessing(true);
     const pendingIds = listToApprove.map((j) => j.id);
     const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
 
-    const res = StorageService.batchUpdateJurnalValidasi(
-      pendingIds,
-      'Disetujui',
-      'Pembelajaran telah disupervisi dan disetujui sesuai standar kurikulum SMK Negeri 1 Sidayu Gresik.',
-      kepsekNameWithTitle,
-      {
-        mindful: 'Terlihat',
-        meaningful: 'Sangat Terlihat',
-        joyful: 'Sangat Terlihat',
-      }
-    );
+    const res = StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle);
     setIsBatchProcessing(false);
 
     if (res.success) {
@@ -130,31 +134,33 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
         spread: 80,
         origin: { y: 0.5 },
       });
-      setBatchToast(`⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran berhasil divalidasi dan disetujui dalam 1-Klik!`);
-      setTimeout(() => setBatchToast(null), 6000);
+      setBatchToast(
+        `⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran otomatis terisi Catatan Supervisi Generatif + Penilaian Deep Learning & disetujui dalam 1-Klik!`
+      );
+      setTimeout(() => setBatchToast(null), 6500);
       onRefreshData();
     } else {
-      alert(res.error || 'Gagal memproses validasi.');
+      setBatchError(res.error || 'Gagal memproses validasi otomatis.');
+      setTimeout(() => setBatchError(null), 5000);
     }
   };
 
   const handleBatchApprove = async () => {
     if (activeBatchList.length === 0) return;
+    setBatchError(null);
     setIsBatchProcessing(true);
     const pendingIds = activeBatchList.map((j) => j.id);
     const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
 
-    const res = StorageService.batchUpdateJurnalValidasi(
-      pendingIds,
-      'Disetujui',
-      batchCatatan || 'Pembelajaran telah disupervisi dan disetujui secara resmi oleh Kepala Sekolah.',
-      kepsekNameWithTitle,
-      {
-        mindful: 'Terlihat',
-        meaningful: 'Sangat Terlihat',
-        joyful: 'Sangat Terlihat',
-      }
-    );
+    const res =
+      batchMode === 'auto_unique'
+        ? StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle)
+        : StorageService.batchUpdateJurnalValidasi(
+            pendingIds,
+            'Disetujui',
+            batchCatatan,
+            kepsekNameWithTitle
+          );
     setIsBatchProcessing(false);
 
     if (res.success) {
@@ -164,21 +170,29 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
         origin: { y: 0.5 },
       });
       setShowBatchModal(false);
-      setBatchToast(`⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran berhasil divalidasi dan disetujui sekaligus.`);
-      setTimeout(() => setBatchToast(null), 6000);
+      setBatchToast(
+        batchMode === 'auto_unique'
+          ? `⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran berhasil divalidasi dengan catatan supervisi & Deep Learning auto-generatif per jurnal.`
+          : `⚡ Sukses! ${res.updatedCount} Jurnal Pembelajaran berhasil divalidasi dan disetujui sekaligus.`
+      );
+      setTimeout(() => setBatchToast(null), 6500);
       onRefreshData();
     } else {
-      alert(res.error || 'Gagal memproses validasi massal.');
+      setBatchError(res.error || 'Gagal memproses validasi massal.');
     }
   };
 
   const handleApprove = async () => {
     if (!reviewingJournal) return;
+    setModalError(null);
     setIsProcessing(true);
+    const finalCatatan =
+      catatanSupervisi.trim() ||
+      generateAutoSupervisiPayload(reviewingJournal).catatan_supervisi;
     const res = StorageService.updateJurnalValidasi(
       reviewingJournal.id,
       'Disetujui',
-      catatanSupervisi || 'Pembelajaran telah disupervisi dan disetujui sesuai standar kurikulum.',
+      finalCatatan,
       `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
       {
         mindful: supervisiMindful,
@@ -197,16 +211,19 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
       if (onCloseReviewModal) onCloseReviewModal();
       onRefreshData();
     } else {
-      alert(res.error || 'Gagal memvalidasi jurnal.');
+      setModalError(res.error || 'Gagal memvalidasi jurnal.');
     }
   };
 
   const handleRequestRevision = async () => {
     if (!reviewingJournal) return;
     if (!catatanSupervisi.trim()) {
-      alert('Mohon cantumkan Catatan Supervisi untuk menjelaskan bagian apa yang perlu direvisi oleh guru.');
+      setModalError(
+        'Mohon cantumkan Catatan Supervisi untuk menjelaskan bagian apa yang perlu direvisi oleh guru (atau klik preset "Instruksi Perbaikan / Revisi").'
+      );
       return;
     }
+    setModalError(null);
     setIsProcessing(true);
     const res = StorageService.updateJurnalValidasi(
       reviewingJournal.id,
@@ -225,7 +242,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
       if (onCloseReviewModal) onCloseReviewModal();
       onRefreshData();
     } else {
-      alert(res.error || 'Gagal memproses revisi.');
+      setModalError(res.error || 'Gagal memproses revisi.');
     }
   };
 
@@ -247,6 +264,21 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
         </div>
       )}
 
+      {batchError && (
+        <div className="p-4 rounded-2xl bg-rose-600 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-white shrink-0" />
+            <span>{batchError}</span>
+          </div>
+          <button
+            onClick={() => setBatchError(null)}
+            className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Banner Validasi 1-Klik */}
       {pendingJournals.length > 0 && (
         <div className="bg-purple-50/80 border border-purple-200 rounded-2xl p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
@@ -260,7 +292,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-600 max-w-2xl">
-              Validasi seluruh jurnal masuk dengan satu klik, atau tinjau satu per satu jika ingin memberi catatan khusus.
+              Validasi seluruh jurnal masuk dengan satu klik (catatan supervisi &amp; penilaian Deep Learning langsung terisi auto-generatif unik per jurnal), atau tinjau manual jika perlu penyesuaian.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -271,8 +303,8 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                 onClick={() => handleInstantBatchApprove('today')}
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Validasi Hari Ini ({todayPendingJournals.length})</span>
+                <Zap className="w-3.5 h-3.5" />
+                <span>1-Klik Auto Hari Ini ({todayPendingJournals.length})</span>
               </button>
             )}
             <button
@@ -281,8 +313,8 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
               onClick={() => handleInstantBatchApprove('all')}
               className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              <CheckCheck className="w-3.5 h-3.5" />
-              <span>Validasi Semua ({pendingJournals.length})</span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>1-Klik Auto Validasi Semua ({pendingJournals.length})</span>
             </button>
             <button
               type="button"
@@ -428,17 +460,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                   )}
                   <button
                     type="button"
-                    onClick={() => {
-                      setReviewingJournal(j);
-                      setCatatanSupervisi(j.catatan_supervisi || '');
-                      setSupervisiMindful(j.supervisi_deep_learning?.mindful || 'Terlihat');
-                      setSupervisiMeaningful(
-                        j.supervisi_deep_learning?.meaningful || 'Sangat Terlihat'
-                      );
-                      setSupervisiJoyful(
-                        j.supervisi_deep_learning?.joyful || 'Sangat Terlihat'
-                      );
-                    }}
+                    onClick={() => openJournalForReview(j)}
                     className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -555,15 +577,22 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                   type="button"
                   onClick={() => {
                     if (reviewingJournal) {
-                      const note = generateCatatanSupervisi(reviewingJournal, 'apresiasi');
-                      setCatatanSupervisi(note);
+                      const payload = generateAutoSupervisiPayload(
+                        reviewingJournal,
+                        Math.floor(Math.random() * 6)
+                      );
+                      setCatatanSupervisi(payload.catatan_supervisi);
+                      setSupervisiMindful(payload.supervisi_deep_learning.mindful);
+                      setSupervisiMeaningful(payload.supervisi_deep_learning.meaningful);
+                      setSupervisiJoyful(payload.supervisi_deep_learning.joyful);
+                      setModalError(null);
                     }
                   }}
                   className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
-                  title="Generate otomatis catatan supervisi kontekstual berdasarkan isi materi, refleksi, & Deep Learning"
+                  title="Auto-isi generatif catatan supervisi + penilaian Deep Learning berdasarkan isi materi, refleksi, & kehadiran"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span>✨ Auto-Generate AI</span>
+                  <span>✨ Auto-Isi Generatif Lengkap</span>
                 </button>
               </div>
 
@@ -694,6 +723,13 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
               </div>
             </div>
 
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100">
               <button
                 type="button"
@@ -817,78 +853,154 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
             </div>
 
             {/* Input Catatan Supervisi Massal */}
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-900">
-                    Catatan Supervisi / Rekomendasi Kepala Sekolah (Semua Jurnal):
+                    Mode Pengisian Catatan Supervisi &amp; Deep Learning:
                   </label>
                   <p className="text-[11px] text-slate-500">
-                    Diterapkan ke seluruh jurnal yang divalidasi. Bisa diketik manual atau dipilih cepat via AI:
+                    Pilih auto-generatif agar setiap jurnal mendapat catatan &amp; penilaian Deep Learning kontekstual, atau ketik catatan seragam.
                   </p>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'apresiasi'))}
-                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
-                  title="Generate otomatis rekomendasi supervisi massal"
+                  onClick={() => setBatchMode('auto_unique')}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    batchMode === 'auto_unique'
+                      ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500'
+                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                  }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span>✨ AI Catatan Massal</span>
+                  <div className="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Auto-Generatif Unik Per Jurnal</span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    Otomatis mengisi catatan &amp; Deep Learning menyesuaikan materi, mapel, dan refleksi tiap guru.
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBatchMode('uniform')}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    batchMode === 'uniform'
+                      ? 'bg-purple-50 border-purple-500 ring-1 ring-purple-500'
+                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="text-xs font-extrabold text-purple-950 flex items-center gap-1.5">
+                    <CheckCheck className="w-3.5 h-3.5 text-purple-700" />
+                    <span>Catatan Seragam / Ketik Manual</span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    Gunakan satu teks catatan yang sama untuk seluruh jurnal yang dipilih.
+                  </div>
                 </button>
               </div>
 
-              {/* Preset Pilihan Cepat Catatan Massal */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'standar'))}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
-                >
-                  📋 Standar Mutu Resmi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'apresiasi'))}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
-                >
-                  🌟 Apresiasi KBM & Deep Learning
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'kejuruan'))}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
-                >
-                  🎯 Penguatan Vokasi & Industri
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'tindak_lanjut'))}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
-                >
-                  💡 Disposisi Tindak Lanjut Siswa
-                </button>
-              </div>
+              {batchMode === 'auto_unique' ? (
+                <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                  <div className="text-[11px] font-bold text-emerald-900 flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Pratinjau Hasil Auto-Generatif (Per Jurnal):</span>
+                  </div>
+                  <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
+                    {activeBatchList.slice(0, 4).map((pj, idx) => {
+                      const preview = generateAutoSupervisiPayload(pj, idx);
+                      return (
+                        <div key={pj.id} className="p-2.5 rounded-xl bg-white border border-emerald-100 text-[11px] space-y-1">
+                          <div className="font-bold text-slate-900">
+                            {pj.guru_nama} • {pj.kelas} ({pj.mapel})
+                          </div>
+                          <div className="text-slate-600 leading-relaxed">
+                            {preview.catatan_supervisi}
+                          </div>
+                          <div className="text-[10px] font-semibold text-emerald-700">
+                            Deep Learning: Mindful ({preview.supervisi_deep_learning.mindful}) · Meaningful ({preview.supervisi_deep_learning.meaningful}) · Joyful ({preview.supervisi_deep_learning.joyful})
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {activeBatchList.length > 4 && (
+                      <div className="text-[11px] text-emerald-800 font-semibold text-center py-1">
+                        +{activeBatchList.length - 4} jurnal lainnya juga akan terisi otomatis unik sesuai data masing-masing.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-500">
+                      Pilih template cepat atau ketik catatan Anda di bawah:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'apresiasi'))}
+                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>✨ AI Catatan Massal</span>
+                    </button>
+                  </div>
 
-              <textarea
-                rows={3}
-                value={batchCatatan}
-                onChange={(e) => setBatchCatatan(e.target.value)}
-                placeholder="Tuliskan catatan supervisi umum atau gunakan generator AI di atas..."
-                className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-hidden bg-white leading-relaxed"
-              />
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>Tip: Anda bebas mengedit manual secara leluasa kapan saja.</span>
-                {batchCatatan && (
-                  <button
-                    type="button"
-                    onClick={() => setBatchCatatan('')}
-                    className="text-slate-400 hover:text-rose-500 text-[11px] underline cursor-pointer"
-                  >
-                    Kosongkan teks
-                  </button>
-                )}
-              </div>
+                  {/* Preset Pilihan Cepat Catatan Massal */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'standar'))}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
+                    >
+                      📋 Standar Mutu Resmi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'apresiasi'))}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
+                    >
+                      🌟 Apresiasi KBM & Deep Learning
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'kejuruan'))}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
+                    >
+                      🎯 Penguatan Vokasi & Industri
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBatchCatatan(generateBatchCatatanSupervisi(activeBatchList.length, 'tindak_lanjut'))}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 text-slate-700 transition-colors cursor-pointer"
+                    >
+                      💡 Disposisi Tindak Lanjut Siswa
+                    </button>
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    value={batchCatatan}
+                    onChange={(e) => setBatchCatatan(e.target.value)}
+                    placeholder="Tuliskan catatan supervisi umum atau gunakan generator AI di atas..."
+                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-hidden bg-white leading-relaxed"
+                  />
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Tip: Anda bebas mengedit manual secara leluasa kapan saja.</span>
+                    {batchCatatan && (
+                      <button
+                        type="button"
+                        onClick={() => setBatchCatatan('')}
+                        className="text-slate-400 hover:text-rose-500 text-[11px] underline cursor-pointer"
+                      >
+                        Kosongkan teks
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Informasi Penandatangan */}

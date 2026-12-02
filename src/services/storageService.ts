@@ -51,6 +51,10 @@ import {
   verifyPasswordHash,
   getInitialDefaultPasswordForRole,
 } from '../utils/passwordCrypto';
+import {
+  generateAutoSupervisiDeepLearning,
+  generateAutoSupervisiPayload,
+} from '../utils/narrativeGenerator';
 
 const STORAGE_KEYS = {
   CONFIG: 'ejurnal_config_v1',
@@ -1000,12 +1004,16 @@ export class StorageService {
       const now = new Date();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
 
+      const resolvedSupervisiDL =
+        supervisiDeepLearning ||
+        list[idx].supervisi_deep_learning ||
+        generateAutoSupervisiDeepLearning(list[idx]);
+
       list[idx] = {
         ...list[idx],
         status,
         catatan_supervisi: catatanSupervisi,
-        supervisi_deep_learning: supervisiDeepLearning || list[idx].supervisi_deep_learning,
-        deep_learning: supervisiDeepLearning || list[idx].deep_learning,
+        supervisi_deep_learning: resolvedSupervisiDL,
         tanggal_validasi: dateStr,
         validator_nama: kepsekNama,
         qr_token: `SMKN1SIDAYU-VAL-${jurnalId}-${status === 'Disetujui' ? 'VERIFIED' : 'REVISION'}`,
@@ -1019,7 +1027,7 @@ export class StorageService {
     }
   }
 
-  // Batch Update Status / Validasi Semua Jurnal by Kepala Sekolah
+  // Batch Update Status / Validasi Semua Jurnal by Kepala Sekolah (Custom/Uniform Note)
   static batchUpdateJurnalValidasi(
     jurnalIds: string[],
     status: 'Disetujui' | 'Revisi',
@@ -1036,12 +1044,18 @@ export class StorageService {
 
       for (let i = 0; i < list.length; i++) {
         if (idSet.has(list[i].id)) {
+          const resolvedSupervisiDL =
+            supervisiDeepLearning ||
+            list[i].supervisi_deep_learning ||
+            generateAutoSupervisiDeepLearning(list[i]);
+
           list[i] = {
             ...list[i],
             status,
-            catatan_supervisi: catatanSupervisi || 'Pembelajaran telah disupervisi dan disetujui secara resmi oleh Kepala Sekolah.',
-            supervisi_deep_learning: supervisiDeepLearning || list[i].supervisi_deep_learning,
-            deep_learning: supervisiDeepLearning || list[i].deep_learning,
+            catatan_supervisi:
+              catatanSupervisi ||
+              generateAutoSupervisiPayload(list[i], updatedItems.length).catatan_supervisi,
+            supervisi_deep_learning: resolvedSupervisiDL,
             tanggal_validasi: dateStr,
             validator_nama: kepsekNama,
             qr_token: `SMKN1SIDAYU-VAL-${list[i].id}-${status === 'Disetujui' ? 'VERIFIED' : 'REVISION'}`,
@@ -1057,6 +1071,49 @@ export class StorageService {
       return { success: true, updatedCount: updatedItems.length };
     } catch (e: any) {
       return { success: false, updatedCount: 0, error: e?.message };
+    }
+  }
+
+  // Batch Auto-Generative Validation 1-Klik by Kepala Sekolah (Unik & Kontekstual Per Jurnal)
+  static batchAutoValidateJurnals(
+    jurnalIds: string[],
+    kepsekNama: string
+  ): {
+    success: boolean;
+    updatedCount: number;
+    updatedItems: JurnalPembelajaran[];
+    error?: string;
+  } {
+    try {
+      const list = this.getJurnalList();
+      const idSet = new Set(jurnalIds);
+      const updatedItems: JurnalPembelajaran[] = [];
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
+
+      for (let i = 0; i < list.length; i++) {
+        if (idSet.has(list[i].id)) {
+          const payload = generateAutoSupervisiPayload(list[i], updatedItems.length);
+          list[i] = {
+            ...list[i],
+            status: 'Disetujui',
+            catatan_supervisi: payload.catatan_supervisi,
+            supervisi_deep_learning: payload.supervisi_deep_learning,
+            tanggal_validasi: dateStr,
+            validator_nama: kepsekNama,
+            qr_token: `SMKN1SIDAYU-VAL-${list[i].id}-VERIFIED`,
+          };
+          updatedItems.push(list[i]);
+        }
+      }
+
+      this.saveJurnalList(list);
+      if (updatedItems.length > 0) {
+        syncJurnalsBatchToFirebase(updatedItems).catch(() => {});
+      }
+      return { success: true, updatedCount: updatedItems.length, updatedItems };
+    } catch (e: any) {
+      return { success: false, updatedCount: 0, updatedItems: [], error: e?.message };
     }
   }
 

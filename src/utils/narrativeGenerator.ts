@@ -1,4 +1,4 @@
-import { DeepLearningData, RefleksiData, JurnalPembelajaran } from '../types';
+import { DeepLearningData, DeepLearningLevel, RefleksiData, JurnalPembelajaran } from '../types';
 
 export function generateRefleksiNarrative(params: {
   materi: string;
@@ -118,62 +118,247 @@ export const SUPERVISI_PRESETS: SupervisiPreset[] = [
   },
 ];
 
+const VALID_DL_LEVELS: DeepLearningLevel[] = [
+  'Sangat Terlihat',
+  'Terlihat',
+  'Cukup',
+  'Belum Terlihat',
+];
+
+function normalizeDLLevel(val?: string, fallback: DeepLearningLevel = 'Terlihat'): DeepLearningLevel {
+  if (val && (VALID_DL_LEVELS as string[]).includes(val)) {
+    return val as DeepLearningLevel;
+  }
+  return fallback;
+}
+
+function hashSeed(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+function pickVariant<T>(items: T[], seed: number, offset = 0): T {
+  return items[(seed + offset) % items.length];
+}
+
 /**
- * Generates an intelligent, contextual supervisor feedback note from Kepala Sekolah
+ * Auto-generates Kepala Sekolah's Deep Learning observation assessment
+ * calibrated from teacher's journal evidence (deep_learning, aktivitas, refleksi, kehadiran).
+ */
+export function generateAutoSupervisiDeepLearning(
+  journal: JurnalPembelajaran
+): DeepLearningData {
+  const { deep_learning, aktivitas = [], refleksi, kehadiran } = journal;
+  const totalSiswa = kehadiran?.total || (kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa);
+  const persentaseHadir = totalSiswa > 0 ? Math.round((kehadiran.hadir / totalSiswa) * 100) : 100;
+  const aktivitasText = aktivitas.join(' ').toLowerCase();
+
+  let mindful = normalizeDLLevel(deep_learning?.mindful, 'Terlihat');
+  let meaningful = normalizeDLLevel(deep_learning?.meaningful, 'Sangat Terlihat');
+  let joyful = normalizeDLLevel(deep_learning?.joyful, 'Terlihat');
+
+  const hasPracticeOrProject =
+    /praktik|bengkel|lab|proyek|project|studi kasus|simulasi|demonstrasi/.test(aktivitasText);
+  const hasCollaborativeOrActive =
+    /diskusi|presentasi|kolabora|kelompok|tanya jawab|kuis|ice breaking/.test(aktivitasText);
+
+  if (refleksi?.ketercapaian === 'Sangat Baik' && persentaseHadir >= 85) {
+    if (mindful === 'Terlihat' && aktivitas.length >= 2) {
+      mindful = 'Sangat Terlihat';
+    }
+    if (meaningful === 'Terlihat' && hasPracticeOrProject) {
+      meaningful = 'Sangat Terlihat';
+    }
+    if (joyful === 'Terlihat' && hasCollaborativeOrActive) {
+      joyful = 'Sangat Terlihat';
+    }
+  } else if (refleksi?.ketercapaian === 'Perlu Tindak Lanjut') {
+    if (mindful === 'Sangat Terlihat') mindful = 'Terlihat';
+    if (meaningful === 'Sangat Terlihat') meaningful = 'Terlihat';
+    if (joyful === 'Sangat Terlihat') joyful = 'Terlihat';
+  }
+
+  return { mindful, meaningful, joyful };
+}
+
+/**
+ * Picks the most suitable supervision category automatically for each journal.
+ */
+export function pickAutoSupervisiCategory(
+  journal: JurnalPembelajaran,
+  variationIndex = 0
+): Exclude<SupervisiCategory, 'revisi'> {
+  const { mapel, materi, aktivitas = [], refleksi, kehadiran } = journal;
+  const totalSiswa = kehadiran?.total || (kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa);
+  const persentaseHadir = totalSiswa > 0 ? Math.round((kehadiran.hadir / totalSiswa) * 100) : 100;
+
+  if (
+    refleksi?.ketercapaian === 'Perlu Tindak Lanjut' ||
+    refleksi?.tindak_lanjut === 'Remedial' ||
+    persentaseHadir < 80
+  ) {
+    return 'tindak_lanjut';
+  }
+
+  const contextStr = `${mapel} ${materi} ${aktivitas.join(' ')}`.toLowerCase();
+  const isVocationalContext =
+    /praktik|bengkel|lab|proyek|project|kejuruan|tkr|tkj|titl|aphpi|informatika|jaringan|otomotif|listrik|instalasi|pkk|kewirausahaan|simulasi|uji/.test(
+      contextStr
+    );
+
+  const seed = hashSeed(`${journal.id}|${materi}`) + variationIndex;
+  if (isVocationalContext) {
+    return seed % 2 === 0 ? 'kejuruan' : 'apresiasi';
+  }
+
+  const pool: Exclude<SupervisiCategory, 'revisi'>[] = ['apresiasi', 'standar', 'apresiasi'];
+  return pool[seed % pool.length];
+}
+
+/**
+ * Generates an intelligent, contextual, and varied supervisor feedback note from Kepala Sekolah
  * tailored for SMKN 1 Sidayu Gresik.
  */
 export function generateCatatanSupervisi(
   journal: JurnalPembelajaran,
-  category: SupervisiCategory = 'apresiasi'
+  category: SupervisiCategory = 'apresiasi',
+  variationIndex = 0
 ): string {
-  const { guru_nama, mapel, materi, kelas, refleksi, deep_learning, kehadiran } = journal;
+  const {
+    id,
+    guru_nama,
+    mapel,
+    materi,
+    kelas,
+    alokasi_waktu,
+    aktivitas = [],
+    refleksi,
+    deep_learning,
+    kehadiran,
+    dokumentasi = [],
+  } = journal;
 
-  const totalSiswa = kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa;
+  const totalSiswa = kehadiran?.total || (kehadiran.hadir + kehadiran.sakit + kehadiran.izin + kehadiran.alpa);
   const persentaseHadir = totalSiswa > 0 ? Math.round((kehadiran.hadir / totalSiswa) * 100) : 100;
+  const jamInfo = alokasi_waktu ? ` (${alokasi_waktu})` : '';
+  const aktivitasRingkas =
+    aktivitas.length > 0 ? aktivitas.slice(0, 3).join(', ') : 'pembelajaran interaktif';
+  const seed = hashSeed(`${id}|${guru_nama}|${materi}|${kelas}`) + variationIndex;
 
-  const isJoyfulHigh = deep_learning.joyful === 'Sangat Terlihat' || deep_learning.joyful === 'Terlihat';
-  const isMeaningfulHigh = deep_learning.meaningful === 'Sangat Terlihat' || deep_learning.meaningful === 'Terlihat';
-  const isMindfulHigh = deep_learning.mindful === 'Sangat Terlihat' || deep_learning.mindful === 'Terlihat';
+  const isJoyfulHigh =
+    deep_learning?.joyful === 'Sangat Terlihat' || deep_learning?.joyful === 'Terlihat';
+  const isMeaningfulHigh =
+    deep_learning?.meaningful === 'Sangat Terlihat' || deep_learning?.meaningful === 'Terlihat';
+  const isMindfulHigh =
+    deep_learning?.mindful === 'Sangat Terlihat' || deep_learning?.mindful === 'Terlihat';
+
+  let note = '';
 
   if (category === 'revisi') {
     let alasan = 'kelengkapan foto dokumentasi pembelajaran dan kejelasan target tindak lanjut';
-    if (!journal.dokumentasi || journal.dokumentasi.length === 0) {
+    if (!dokumentasi || dokumentasi.length === 0) {
       alasan = 'lampiran foto dokumentasi pembelajaran orisinal di kelas/laboratorium';
     } else if (refleksi.ketercapaian === 'Perlu Tindak Lanjut' || refleksi.tindak_lanjut === 'Remedial') {
       alasan = 'rincian jadwal dan mekanisme pendampingan remedial bagi peserta didik yang belum tuntas';
     }
-    return `Mohon lengkapi jurnal pembelajaran materi "${materi}" pada aspek ${alasan}. Setelah diperbaiki, silakan ajukan kembali untuk validasi pengesahan Kepala Sekolah.`;
+    note = `Mohon lengkapi jurnal pembelajaran ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} pada aspek ${alasan}. Setelah diperbaiki, silakan ajukan kembali untuk validasi pengesahan Kepala Sekolah.`;
+  } else if (category === 'kejuruan') {
+    const openings = [
+      `Supervisi KBM ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} berjalan sangat tertib dan aplikatif.`,
+      `Pelaksanaan pembelajaran vokasi ${mapel} topik "${materi}" bersama kelas ${kelas}${jamInfo} telah disupervisi dan disetujui.`,
+      `Apresiasi pelaksanaan KBM ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} dengan partisipasi hadir ${kehadiran.hadir}/${totalSiswa} siswa (${persentaseHadir}%).`,
+    ];
+    const middles = [
+      `Pendekatan ${aktivitasRingkas} menguatkan budaya kerja, ketelitian SOP, dan relevansi keterampilan dengan standar Dunia Usaha/Dunia Industri (DUDI).`,
+      `Integrasi aktivitas ${aktivitasRingkas} membentuk kompetensi teknis peserta didik secara nyata serta menumbuhkan etos kerja kejuruan yang baik.`,
+      `Penerapan metode ${aktivitasRingkas} dinilai efektif menjembatani pemahaman teori dan praktik berstandar industri.`,
+    ];
+    const closings = [
+      `Pertahankan dokumentasi portofolio karya siswa dan tindak lanjut "${refleksi?.tindak_lanjut || 'Praktik Lanjutan'}".`,
+      `Terus jaga kedisiplinan bengkel/kelas dan konsistensi penguatan karakter vokasi SMKN 1 Sidayu Gresik.`,
+      `Terima kasih atas dedikasi ${guru_nama} dalam menyiapkan lulusan kompeten dan siap kerja.`,
+    ];
+    note = `${pickVariant(openings, seed)} ${pickVariant(middles, seed, 1)} ${pickVariant(closings, seed, 2)}`;
+  } else if (category === 'tindak_lanjut') {
+    const tl = refleksi?.tindak_lanjut || 'pendampingan terarah';
+    const kendalaNote =
+      refleksi?.kendala && refleksi.kendala !== 'Tidak Ada'
+        ? ` Kendala "${refleksi.kendala}" telah dicatat sebagai bahan evaluasi bersama.`
+        : '';
+    const catatanGuru = refleksi?.catatan_guru
+      ? ` Masukan guru ("${refleksi.catatan_guru}") turut diperhatikan.`
+      : '';
+    note = `Jurnal ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} (hadir ${kehadiran.hadir}/${totalSiswa} siswa, ${persentaseHadir}%) telah disupervisi. Rencana tindak lanjut berupa ${tl} disetujui untuk dilaksanakan secara terstruktur.${kendalaNote}${catatanGuru} Pastikan perkembangan ketuntasan peserta didik terpantau pada pertemuan berikutnya, ${guru_nama}.`;
+  } else if (category === 'standar') {
+    const docStatus =
+      dokumentasi.length > 0
+        ? `lampiran ${dokumentasi.length} dokumentasi KBM`
+        : 'rekam presensi dan refleksi pembelajaran';
+    const openings = [
+      `Jurnal pembelajaran ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} telah disupervisi dan disetujui resmi.`,
+      `Supervisi administrasi & pelaksanaan KBM ${mapel} ("${materi}") kelas ${kelas}${jamInfo} dinyatakan valid dan disetujui.`,
+    ];
+    note = `${pickVariant(openings, seed)} Tingkat kehadiran tercatat ${kehadiran.hadir}/${totalSiswa} siswa (${persentaseHadir}%), aktivitas ${aktivitasRingkas}, serta ${docStatus} telah memenuhi standar penjaminan mutu Kurikulum Merdeka SMK Negeri 1 Sidayu Gresik.`;
+  } else {
+    // 'apresiasi' & Deep Learning
+    const dlHighlights: string[] = [];
+    if (isMindfulHigh) dlHighlights.push('fokus kesadaran belajar (Mindful)');
+    if (isMeaningfulHigh) dlHighlights.push('kebermaknaan kontekstual (Meaningful)');
+    if (isJoyfulHigh) dlHighlights.push('suasana kelas kondusif menyenangkan (Joyful)');
+
+    const dlStr =
+      dlHighlights.length > 0
+        ? `Prinsip Deep Learning (${dlHighlights.join(', ')}) tampak terintegrasi efektif melalui ${aktivitasRingkas}.`
+        : `Pengelolaan kelas melalui ${aktivitasRingkas} berjalan kondusif dan terarah.`;
+
+    let hasilStr = `Ketercapaian tujuan pembelajaran dinilai ${refleksi?.ketercapaian || 'Baik'} dengan kehadiran ${kehadiran.hadir}/${totalSiswa} siswa (${persentaseHadir}%).`;
+    if (refleksi?.ketercapaian === 'Sangat Baik') {
+      hasilStr = `Ketercapaian pembelajaran Sangat Baik (hadir ${kehadiran.hadir}/${totalSiswa} siswa, ${persentaseHadir}%) dan antusiasme kelas terjaga optimal.`;
+    } else if (refleksi?.ketercapaian === 'Perlu Tindak Lanjut') {
+      hasilStr = `Pembelajaran terkelola dengan baik; lanjutkan program "${refleksi?.tindak_lanjut || 'Pendampingan'}" bagi siswa yang membutuhkan penguatan.`;
+    }
+
+    const openings = [
+      `Pembelajaran ${mapel} materi "${materi}" di kelas ${kelas}${jamInfo} terlaksana dengan sangat baik dan terstruktur.`,
+      `Apresiasi pelaksanaan KBM ${mapel} topik "${materi}" kelas ${kelas}${jamInfo} yang berjalan aktif dan sistematis.`,
+      `Supervisi KBM ${mapel} materi "${materi}" bersama kelas ${kelas}${jamInfo} menunjukkan manajemen kelas yang positif.`,
+    ];
+    const closings = [
+      `Terus pertahankan inovasi mengajar dan kualitas pendampingan siswa.`,
+      `Terima kasih atas dedikasi ${guru_nama} dalam menghadirkan pembelajaran bermutu di SMKN 1 Sidayu Gresik.`,
+      `Pertahankan konsistensi praktik baik dan semangat kolaborasi belajar di pertemuan selanjutnya.`,
+    ];
+
+    note = `${pickVariant(openings, seed)} ${dlStr} ${hasilStr} ${pickVariant(closings, seed, 1)}`;
   }
 
-  if (category === 'kejuruan') {
-    return `KBM ${mapel} materi "${materi}" di kelas ${kelas} telah disupervisi. Sangat mengapresiasi penanaman budaya kerja, kedisiplinan praktik, dan relevansi materi dengan kebutuhan dunia usaha/dunia industri (DUDI). Pertahankan portofolio hasil karya peserta didik.`;
-  }
+  return note.trim().slice(0, 1950);
+}
 
-  if (category === 'tindak_lanjut') {
-    const tl = refleksi.tindak_lanjut || 'pendampingan terarah';
-    const catatanGuru = refleksi.catatan_guru ? ` Terkait catatan guru: "${refleksi.catatan_guru}", ` : ' ';
-    return `Catatan supervisi: Rencana tindak lanjut berupa ${tl} telah disetujui.${catatanGuru}Pastikan evaluasi ketercapaian kompetensi materi "${materi}" terpantau tuntas pada pertemuan berikutnya. Terima kasih atas dedikasi Bapak/Ibu ${guru_nama}.`;
-  }
+/**
+ * One-stop auto-generative payload for Kepala Sekolah validation
+ * producing individualized supervision notes and calibrated Deep Learning scores per journal.
+ */
+export function generateAutoSupervisiPayload(
+  journal: JurnalPembelajaran,
+  variationIndex = 0
+): {
+  category: Exclude<SupervisiCategory, 'revisi'>;
+  catatan_supervisi: string;
+  supervisi_deep_learning: DeepLearningData;
+} {
+  const category = pickAutoSupervisiCategory(journal, variationIndex);
+  const catatan_supervisi = generateCatatanSupervisi(journal, category, variationIndex);
+  const supervisi_deep_learning = generateAutoSupervisiDeepLearning(journal);
 
-  if (category === 'standar') {
-    return `Jurnal pembelajaran materi "${materi}" (${mapel}) kelas ${kelas} telah disupervisi dan disetujui resmi. Seluruh indikator administrasi pembelajaran, presensi (${persentaseHadir}%), dan dokumentasi telah memenuhi standar mutu kurikulum SMK Negeri 1 Sidayu Gresik.`;
-  }
-
-  // Default: 'apresiasi' & Deep Learning
-  let dlHighlights: string[] = [];
-  if (isMindfulHigh) dlHighlights.push('atensi penuh (Mindful)');
-  if (isMeaningfulHigh) dlHighlights.push('kebermaknaan kontekstual (Meaningful)');
-  if (isJoyfulHigh) dlHighlights.push('suasana kelas yang menyenangkan (Joyful)');
-  const dlStr = dlHighlights.length > 0 ? ` Pendekatan Deep Learning (${dlHighlights.join(', ')}) tampak terintegrasi baik.` : '';
-
-  let hasilStr = 'Ketercapaian tujuan pembelajaran terlaksana dengan baik.';
-  if (refleksi.ketercapaian === 'Sangat Baik') {
-    hasilStr = 'Ketercapaian tujuan pembelajaran tercapai Sangat Baik dan partisipasi siswa sangat aktif.';
-  } else if (refleksi.ketercapaian === 'Perlu Tindak Lanjut') {
-    hasilStr = 'Pembelajaran terkelola baik, mohon laksanakan tindak lanjut bagi siswa yang memerlukan penguatan.';
-  }
-
-  return `Pembelajaran materi "${materi}" di kelas ${kelas} terlaksana dengan baik dan terstruktur.${dlStr} ${hasilStr} Terus pertahankan semangat berinovasi dalam mengajar.`;
+  return {
+    category,
+    catatan_supervisi,
+    supervisi_deep_learning,
+  };
 }
 
 /**
