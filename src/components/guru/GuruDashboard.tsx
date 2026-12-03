@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { formatTanggalDMY } from '../../utils/dateFormatter';
 import { formatNip } from '../../utils/nipFormatter';
+import { formatNamaDenganGelar } from '../../utils/nameFormatter';
 
 interface GuruDashboardProps {
   currentUser: User;
@@ -80,8 +81,7 @@ export const GuruDashboard: React.FC<GuruDashboardProps> = ({
             )}
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
-            Selamat Datang, {currentUser.nama}
-            {currentUser.gelar ? `, ${currentUser.gelar}` : ''}
+            Selamat Datang, {formatNamaDenganGelar(currentUser.nama, currentUser.gelar)}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             Pilih jadwal mengajar di bawah untuk langsung mengisi jurnal, atau lihat riwayat Anda.

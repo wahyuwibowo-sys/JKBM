@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, AppConfig } from '../types';
 import { formatNip } from '../utils/nipFormatter';
+import { cleanDuplicateGelar, formatNamaDenganGelar } from '../utils/nameFormatter';
 import {
   LayoutDashboard,
   Sparkles,
@@ -624,7 +625,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           }`}
                         >
                           <span className="truncate max-w-[190px]">
-                            {u.nama} {u.gelar ? `, ${u.gelar}` : ''}
+                            {formatNamaDenganGelar(u.nama, u.gelar)}
                           </span>
                           {isCurrent && <UserCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                         </button>
@@ -653,7 +654,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!isCollapsed && (
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold text-white truncate leading-tight">
-                  {currentUser.nama}
+                  {cleanDuplicateGelar(currentUser.nama)}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono tracking-wide tabular-nums truncate">
                   NIP {formatNip(currentUser.nip)}

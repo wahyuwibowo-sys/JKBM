@@ -4,6 +4,7 @@ import { User, JurnalPembelajaran, Guru, KelasItem } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { formatNip } from '../../utils/nipFormatter';
 import { formatTanggalDMY } from '../../utils/dateFormatter';
+import { cleanDuplicateGelar, formatNamaDenganGelar } from '../../utils/nameFormatter';
 import {
   School,
   CheckCircle2,
@@ -64,7 +65,7 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
     setErrorToast(null);
     setIsProcessing(true);
     const ids = targetJournals.map((j) => j.id);
-    const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
+    const kepsekNameWithTitle = formatNamaDenganGelar(currentUser.nama, currentUser.gelar);
 
     const res = StorageService.batchAutoValidateJurnals(ids, kepsekNameWithTitle, journals);
     setIsProcessing(false);
@@ -127,7 +128,7 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
             <span>Dashboard Supervisi Kepala Sekolah SMKN 1 Sidayu Gresik</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Ibu {currentUser.nama} {currentUser.gelar ? `, ${currentUser.gelar}` : ''}
+            Ibu {formatNamaDenganGelar(currentUser.nama, currentUser.gelar)}
           </h2>
           <p className="mt-2 text-sm text-purple-100 leading-relaxed font-mono">
             NIP: {formatNip(currentUser.nip)} • Tanda Tangan Elektronik & Supervisi Pembelajaran Mendalam Terverifikasi QR Resmi.
@@ -339,7 +340,7 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
                 >
                   <div>
                     <div className="text-xs font-bold text-slate-900">
-                      {teacher.nama}, {teacher.gelar}
+                      {formatNamaDenganGelar(teacher.nama, teacher.gelar)}
                     </div>
                     <div className="text-[11px] text-slate-500 font-mono">
                       Jurusan: {teacher.jurusan.join(', ')} • NIP {formatNip(teacher.nip)}
@@ -390,7 +391,7 @@ export const KepsekDashboard: React.FC<KepsekDashboardProps> = ({
                   <div className="flex items-center gap-2 text-xs">
                     <span className="font-mono font-bold text-slate-500">{journal.id}</span>
                     <span className="text-slate-300">•</span>
-                    <span className="font-bold text-emerald-900">{journal.guru_nama}</span>
+                    <span className="font-bold text-emerald-900">{cleanDuplicateGelar(journal.guru_nama)}</span>
                     <span className="text-slate-300">•</span>
                     <span className="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 font-bold">
                       {journal.kelas}

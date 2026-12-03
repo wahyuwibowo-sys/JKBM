@@ -19,6 +19,7 @@ import {
   savePhotoToIndexedDB,
 } from '../../services/photoStorageService';
 import { generateRefleksiNarrative } from '../../utils/narrativeGenerator';
+import { formatNamaDenganGelar } from '../../utils/nameFormatter';
 import { compressImageToResult } from '../../utils/imageCompressor';
 import { groupCptpByElemen, resolveCanonicalElemen } from '../../utils/cptpGrouping';
 import {
@@ -613,7 +614,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
         },
         {
           jurnalId,
-          guruNama: `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
+          guruNama: formatNamaDenganGelar(currentUser.nama, currentUser.gelar),
           guruNip: currentUser.nip,
           mapel,
           kelas,
@@ -736,7 +737,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
               fallbackSource,
               {
                 jurnalId,
-                guruNama: `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
+                guruNama: formatNamaDenganGelar(currentUser.nama, currentUser.gelar),
                 guruNip: currentUser.nip,
                 mapel,
                 kelas,
@@ -773,7 +774,7 @@ export const FastJournalForm: React.FC<FastJournalFormProps> = ({
         ...(alokasiWaktuLabel ? { alokasi_waktu: alokasiWaktuLabel } : {}),
         jadwal_id: selectedJadwalId,
         guru_nip: currentUser.nip,
-        guru_nama: `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
+        guru_nama: formatNamaDenganGelar(currentUser.nama, currentUser.gelar),
         mapel,
         kelas,
         materi,

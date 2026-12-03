@@ -4,6 +4,7 @@ import { X, QrCode, CheckCircle2, Clock, AlertTriangle, FileText } from 'lucide-
 import { DEFAULT_LOGO_JATIM } from '../../data/defaultLogos';
 import { formatNip } from '../../utils/nipFormatter';
 import { formatTanggalDMY } from '../../utils/dateFormatter';
+import { cleanDuplicateGelar } from '../../utils/nameFormatter';
 import { ResolvedPhotoImg } from './ResolvedPhotoImg';
 
 interface JournalDetailModalProps {
@@ -97,7 +98,7 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
           <div>
             <span className="text-slate-500 block">Guru Pengampu</span>
             <span className="font-semibold text-slate-900 mt-0.5 block truncate">
-              {journal.guru_nama}
+              {cleanDuplicateGelar(journal.guru_nama)}
             </span>
             {journal.guru_nip && (
               <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
@@ -215,7 +216,7 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
             {journal.tanggal_validasi && (
               <div className="text-[11px] text-slate-500 font-mono tabular-nums pt-1">
                 Divalidasi pada {formatTanggalDMY(journal.tanggal_validasi)} oleh{' '}
-                {journal.validator_nama}
+                {cleanDuplicateGelar(journal.validator_nama)}
               </div>
             )}
           </div>

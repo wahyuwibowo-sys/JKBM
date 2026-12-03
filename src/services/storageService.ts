@@ -47,6 +47,7 @@ import {
 } from './firebaseService';
 import { GasService } from './gasService';
 import { formatNip, normalizeNip } from '../utils/nipFormatter';
+import { cleanDuplicateGelar } from '../utils/nameFormatter';
 import {
   UserCredentialRecord,
   hashPassword,
@@ -92,6 +93,9 @@ export class StorageService {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.CONFIG);
       const parsed = data ? { ...INITIAL_CONFIG, ...JSON.parse(data) } : INITIAL_CONFIG;
+      if (parsed.kepala_sekolah) {
+        parsed.kepala_sekolah = cleanDuplicateGelar(parsed.kepala_sekolah);
+      }
       if (parsed.nip_kepala_sekolah) {
         parsed.nip_kepala_sekolah = StorageService.cleanNip(parsed.nip_kepala_sekolah);
       }
@@ -124,6 +128,9 @@ export class StorageService {
   static saveConfig(config: Partial<AppConfig>, syncToCloud = true): AppConfig {
     const current = this.getConfig();
     const updated = { ...current, ...config };
+    if (updated.kepala_sekolah) {
+      updated.kepala_sekolah = cleanDuplicateGelar(updated.kepala_sekolah);
+    }
     if (updated.nip_kepala_sekolah) {
       updated.nip_kepala_sekolah = StorageService.cleanNip(updated.nip_kepala_sekolah);
     }
@@ -167,6 +174,7 @@ export class StorageService {
     const { password: _ignored, ...rest } = user;
     return {
       ...rest,
+      nama: cleanDuplicateGelar(rest.nama) || rest.nama,
       nip: StorageService.cleanNip(rest.nip),
     };
   }
@@ -790,13 +798,25 @@ export class StorageService {
         .map((j) => {
           const cleanVal = StorageService.cleanNip(j.guru_nip);
           if (cleanVal !== j.guru_nip) modified = true;
+          const cleanGuruNama = cleanDuplicateGelar(j.guru_nama) || j.guru_nama;
+          if (cleanGuruNama !== j.guru_nama) modified = true;
+          const cleanValidatorNama = j.validator_nama
+            ? cleanDuplicateGelar(j.validator_nama)
+            : j.validator_nama;
+          if (cleanValidatorNama !== j.validator_nama) modified = true;
           // Sanitasi foto base64/blob jika ada sisa data lama agar LocalStorage & Firestore selalu ringan
           let docClean = Array.isArray(j.dokumentasi) ? j.dokumentasi : [];
           if (docClean.some((d) => !d || d.startsWith('data:image') || d.startsWith('blob:'))) {
             modified = true;
             docClean = docClean.filter((d) => Boolean(d) && !d.startsWith('data:image') && !d.startsWith('blob:'));
           }
-          return { ...j, guru_nip: cleanVal, dokumentasi: docClean };
+          return {
+            ...j,
+            guru_nip: cleanVal,
+            guru_nama: cleanGuruNama,
+            ...(cleanValidatorNama ? { validator_nama: cleanValidatorNama } : {}),
+            dokumentasi: docClean,
+          };
         });
       if (modified) {
         try {
@@ -820,6 +840,8 @@ export class StorageService {
       return {
         ...j,
         guru_nip: StorageService.cleanNip(j.guru_nip),
+        guru_nama: cleanDuplicateGelar(j.guru_nama) || j.guru_nama,
+        ...(j.validator_nama ? { validator_nama: cleanDuplicateGelar(j.validator_nama) } : {}),
         dokumentasi: docClean,
       };
     });
@@ -1058,7 +1080,7 @@ export class StorageService {
         catatan_supervisi: catatanSupervisi,
         supervisi_deep_learning: resolvedSupervisiDL,
         tanggal_validasi: dateStr,
-        validator_nama: kepsekNama,
+        validator_nama: cleanDuplicateGelar(kepsekNama),
         qr_token: `SMKN1SIDAYU-VAL-${jurnalId}-${status === 'Disetujui' ? 'VERIFIED' : 'REVISION'}`,
         _syncedAt: nowIso,
       } as JurnalPembelajaran;
@@ -1112,7 +1134,7 @@ export class StorageService {
               generateAutoSupervisiPayload(list[i], updatedItems.length).catatan_supervisi,
             supervisi_deep_learning: resolvedSupervisiDL,
             tanggal_validasi: dateStr,
-            validator_nama: kepsekNama,
+            validator_nama: cleanDuplicateGelar(kepsekNama),
             qr_token: `SMKN1SIDAYU-VAL-${list[i].id}-${status === 'Disetujui' ? 'VERIFIED' : 'REVISION'}`,
             _syncedAt: nowIso,
           } as JurnalPembelajaran;
@@ -1167,7 +1189,7 @@ export class StorageService {
             catatan_supervisi: payload.catatan_supervisi,
             supervisi_deep_learning: payload.supervisi_deep_learning,
             tanggal_validasi: dateStr,
-            validator_nama: kepsekNama,
+            validator_nama: cleanDuplicateGelar(kepsekNama),
             qr_token: `SMKN1SIDAYU-VAL-${list[i].id}-VERIFIED`,
             _syncedAt: nowIso,
           } as JurnalPembelajaran;

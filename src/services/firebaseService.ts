@@ -14,6 +14,7 @@ import {
   where,
   limit,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   deleteDoc,
   Firestore,
@@ -25,6 +26,7 @@ import { INITIAL_CP_TP } from '../data/initialDatabase';
 import { AppConfig, DeepLearningData, JurnalPembelajaran, KurikulumCPTP, User, UserRole } from '../types';
 import { auth } from './googleAuthService';
 import { UserCredentialRecord } from '../utils/passwordCrypto';
+import { cleanDuplicateGelar } from '../utils/nameFormatter';
 
 // Initialize Firebase App (singleton)
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -267,7 +269,7 @@ export function sanitizeJurnalForFirestore(
     timestamp: clampString(jurnal.timestamp || new Date().toISOString(), 64),
     tanggal: validTanggal,
     guru_nip: clampString(cleanNipValue(jurnal.guru_nip), 32),
-    guru_nama: clampString(jurnal.guru_nama || 'Guru SMKN 1 Sidayu', 200),
+    guru_nama: clampString(cleanDuplicateGelar(jurnal.guru_nama || 'Guru SMKN 1 Sidayu'), 200),
     mapel: clampString(jurnal.mapel || '-', 200),
     kelas: clampString(jurnal.kelas || '-', 100),
     materi: clampString(jurnal.materi || '-', 2000),
@@ -318,7 +320,7 @@ export function sanitizeJurnalForFirestore(
     sanitized.tanggal_validasi = clampString(jurnal.tanggal_validasi, 64);
   }
   if (typeof jurnal.validator_nama === 'string' && jurnal.validator_nama.length > 0) {
-    sanitized.validator_nama = clampString(jurnal.validator_nama, 200);
+    sanitized.validator_nama = clampString(cleanDuplicateGelar(jurnal.validator_nama), 200);
   }
   if (typeof jurnal.last_saved_by === 'string' && jurnal.last_saved_by.length > 0) {
     sanitized.last_saved_by = clampString(cleanNipValue(jurnal.last_saved_by), 64);
@@ -660,7 +662,7 @@ export async function syncUsersFromFirebase(
       changed = true;
       return {
         ...u,
-        nama: remote.nama || u.nama,
+        nama: cleanDuplicateGelar(remote.nama || u.nama) || u.nama,
         gelar: remote.gelar !== undefined ? remote.gelar : u.gelar,
         email: remote.email || u.email,
         role: remote.role || u.role,
@@ -679,7 +681,7 @@ export async function syncUsersFromFirebase(
           id,
           kode_guru: remote.kode_guru,
           username: remote.username,
-          nama: remote.nama,
+          nama: cleanDuplicateGelar(remote.nama) || remote.nama,
           gelar: remote.gelar,
           email: remote.email || '',
           role: remote.role,
@@ -731,7 +733,7 @@ export async function syncConfigToFirebase(config: AppConfig): Promise<boolean> 
   const path = 'config/main';
   const payload: Record<string, unknown> = {
     sekolah: clampString(config.sekolah || 'SMKN 1 Sidayu Gresik', 200),
-    kepala_sekolah: clampString(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd', 200),
+    kepala_sekolah: clampString(cleanDuplicateGelar(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd'), 200),
     nip_kepala_sekolah: clampString(cleanNipValue(config.nip_kepala_sekolah), 32),
     gas_web_app_url: clampString(sanitizeSafeHttpsUrl(config.gas_web_app_url), 500),
     spreadsheet_id: clampString(sanitizeSpreadsheetId(config.spreadsheet_id), 200),
@@ -790,7 +792,7 @@ export async function loadConfigFromFirebase(
     const remote = snap.data() as Partial<AppConfig>;
     const patch: Partial<AppConfig> = {};
     if (remote.sekolah) patch.sekolah = remote.sekolah;
-    if (remote.kepala_sekolah) patch.kepala_sekolah = remote.kepala_sekolah;
+    if (remote.kepala_sekolah) patch.kepala_sekolah = cleanDuplicateGelar(remote.kepala_sekolah);
     if (remote.nip_kepala_sekolah) patch.nip_kepala_sekolah = cleanNipValue(remote.nip_kepala_sekolah);
     if (remote.gas_web_app_url) {
       const safeGas = sanitizeSafeHttpsUrl(remote.gas_web_app_url);
@@ -964,7 +966,11 @@ function mergeCloudAndLocalJournals(
     }
   }
 
-  const merged = Array.from(mergedMap.values());
+  const merged = Array.from(mergedMap.values()).map((j) => ({
+    ...j,
+    guru_nama: cleanDuplicateGelar(j.guru_nama) || j.guru_nama,
+    ...(j.validator_nama ? { validator_nama: cleanDuplicateGelar(j.validator_nama) } : {}),
+  }));
   merged.sort((a, b) => (b.timestamp || b.tanggal || '').localeCompare(a.timestamp || a.tanggal || ''));
   return merged;
 }
@@ -1594,8 +1600,19 @@ export async function getJurnalPhotoFromFirebase(photoIdOrUrl: string): Promise<
   if (!cleanPhotoId) return null;
 
   const path = `jurnal_photos/${cleanPhotoId}`;
+  const docRef = doc(db, 'jurnal_photos', cleanPhotoId);
   try {
-    const snap = await getDoc(doc(db, 'jurnal_photos', cleanPhotoId));
+    let snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      try {
+        snap = await Promise.race([
+          getDocFromServer(docRef),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4500)),
+        ]);
+      } catch {
+        return null;
+      }
+    }
     if (!snap.exists()) return null;
     const data = snap.data() as Partial<JurnalPhotoDoc>;
     if (typeof data?.data_url === 'string' && VALID_PHOTO_DATA_URL_REGEX.test(data.data_url)) {
@@ -1625,7 +1642,17 @@ export async function findJurnalPhotoByJurnalIdInFirebase(jurnalId: string): Pro
       where('jurnal_id', '==', cleanJurnalId),
       limit(1)
     );
-    const snap = await getDocs(q);
+    let snap = await getDocs(q);
+    if (snap.empty) {
+      try {
+        snap = await Promise.race([
+          getDocsFromServer(q),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4500)),
+        ]);
+      } catch {
+        return null;
+      }
+    }
     if (snap.empty) return null;
     const data = snap.docs[0].data() as Partial<JurnalPhotoDoc>;
     if (typeof data?.data_url === 'string' && VALID_PHOTO_DATA_URL_REGEX.test(data.data_url)) {

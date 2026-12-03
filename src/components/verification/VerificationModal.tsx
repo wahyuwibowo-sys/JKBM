@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { JurnalPembelajaran, AppConfig } from '../../types';
 import { OfficialQRCode } from '../common/OfficialQRCode';
 import { DEFAULT_LOGO_SIDAYU, DEFAULT_LOGO_JATIM } from '../../data/defaultLogos';
+import { cleanDuplicateGelar } from '../../utils/nameFormatter';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -70,8 +71,8 @@ export const VerificationModal: React.FC<VerificationModalProps> = ({
     qr_token: 'SMKN1SIDAYU-VAL-JRN20261016001-OK',
   };
 
-  const currentGuru = journal?.guru_nama || guruNama || target.guru_nama || 'Ahmad Heru Wahyu Wibowo, S.Pd';
-  const currentKepsek = config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd';
+  const currentGuru = cleanDuplicateGelar(journal?.guru_nama || guruNama || target.guru_nama || 'Ahmad Heru Wahyu Wibowo, S.Pd');
+  const currentKepsek = cleanDuplicateGelar(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd');
   const exactScannedText = `File Jurnal KBM Semester ${semester} ini valid sudah di tanda tangani secara elektronik Oleh : Nama Guru : ${currentGuru} Kepala Sekolah : ${currentKepsek}`;
 
   const handleCopy = () => {

@@ -10,6 +10,7 @@ import {
 } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { formatNip } from '../../utils/nipFormatter';
+import { formatNamaDenganGelar } from '../../utils/nameFormatter';
 import { groupCptpByMapelAndElemen } from '../../utils/cptpGrouping';
 import {
   Shield,
@@ -150,7 +151,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
       kodeGuru: user.kode_guru ?? teacher?.kode_guru,
       nip: user.nip && user.nip !== '-' ? user.nip : teacher?.nip,
       email: user.email || teacher?.email,
-      nama: `${user.nama}${user.gelar ? `, ${user.gelar}` : ''}`,
+      nama: formatNamaDenganGelar(user.nama, user.gelar),
     });
     setSelectedMapels([...initialMapels]);
   };
@@ -169,7 +170,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
       kodeGuru: teacher.kode_guru,
       nip: teacher.nip,
       email: teacher.email || linkedUser?.email,
-      nama: `${teacher.nama}${teacher.gelar ? `, ${teacher.gelar}` : ''}`,
+      nama: formatNamaDenganGelar(teacher.nama, teacher.gelar),
     });
     setSelectedMapels([...(teacher.mapel_diampu || linkedUser?.mapel_diampu || [])]);
   };
@@ -387,7 +388,7 @@ export const AdminMasterData: React.FC<AdminMasterDataProps> = ({
                         </span>
                       )}
                       <span className="font-extrabold text-slate-900 text-sm">
-                        {u.nama} {u.gelar ? `, ${u.gelar}` : ''}
+                        {formatNamaDenganGelar(u.nama, u.gelar)}
                       </span>
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${

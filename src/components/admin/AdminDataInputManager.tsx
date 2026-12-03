@@ -18,6 +18,7 @@ import {
   SEED_CPTP_IDS,
 } from '../../services/firebaseService';
 import { formatNip } from '../../utils/nipFormatter';
+import { cleanDuplicateGelar, formatNamaDenganGelar } from '../../utils/nameFormatter';
 import { analyzeTPForATP, generateATPFromTP } from '../../utils/narrativeGenerator';
 import { groupCptpByMapelAndElemen, resolveCanonicalElemen } from '../../utils/cptpGrouping';
 import {
@@ -543,7 +544,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     e.preventDefault();
     const updated = StorageService.saveConfig({
       sekolah: sekolahForm.sekolah.trim(),
-      kepala_sekolah: sekolahForm.kepala_sekolah.trim(),
+      kepala_sekolah: cleanDuplicateGelar(sekolahForm.kepala_sekolah.trim()),
       nip_kepala_sekolah: formatNip(sekolahForm.nip_kepala_sekolah),
       tahun_ajaran: sekolahForm.tahun_ajaran.trim(),
       semester: sekolahForm.semester,
@@ -871,7 +872,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                     <tr key={t.nip + t.kode_guru} className="hover:bg-slate-50">
                       <td className="p-3 text-center font-mono font-bold bg-slate-50/50">#{t.kode_guru}</td>
                       <td className="p-3">
-                        <span className="font-bold text-slate-900 block">{t.nama} {t.gelar ? `, ${t.gelar}` : ''}</span>
+                        <span className="font-bold text-slate-900 block">{formatNamaDenganGelar(t.nama, t.gelar)}</span>
                         <span className="text-[10px] text-slate-400 font-mono">{t.email}</span>
                       </td>
                       <td className="p-3 font-mono text-slate-700">{t.nip}</td>

@@ -19,6 +19,7 @@ import {
 import { DEFAULT_LOGO_JATIM } from '../../data/defaultLogos';
 import { formatNip } from '../../utils/nipFormatter';
 import { formatTanggalDMY } from '../../utils/dateFormatter';
+import { cleanDuplicateGelar, formatNamaDenganGelar } from '../../utils/nameFormatter';
 import {
   generateCatatanSupervisi,
   generateBatchCatatanSupervisi,
@@ -124,7 +125,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
     setBatchError(null);
     setIsBatchProcessing(true);
     const pendingIds = listToApprove.map((j) => j.id);
-    const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
+    const kepsekNameWithTitle = formatNamaDenganGelar(currentUser.nama, currentUser.gelar);
 
     const res = StorageService.batchAutoValidateJurnals(pendingIds, kepsekNameWithTitle, journals);
     setIsBatchProcessing(false);
@@ -151,7 +152,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
     setBatchError(null);
     setIsBatchProcessing(true);
     const pendingIds = activeBatchList.map((j) => j.id);
-    const kepsekNameWithTitle = `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`;
+    const kepsekNameWithTitle = formatNamaDenganGelar(currentUser.nama, currentUser.gelar);
 
     const res =
       batchMode === 'auto_unique'
@@ -196,7 +197,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
       reviewingJournal.id,
       'Disetujui',
       finalCatatan,
-      `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
+      formatNamaDenganGelar(currentUser.nama, currentUser.gelar),
       {
         mindful: supervisiMindful,
         meaningful: supervisiMeaningful,
@@ -233,7 +234,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
       reviewingJournal.id,
       'Revisi',
       catatanSupervisi,
-      `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`,
+      formatNamaDenganGelar(currentUser.nama, currentUser.gelar),
       {
         mindful: supervisiMindful,
         meaningful: supervisiMeaningful,
@@ -425,7 +426,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                   </div>
 
                   <div className="text-xs text-slate-600 flex flex-wrap items-center gap-2 tabular-nums">
-                    <span className="font-semibold text-slate-800">{j.guru_nama}</span>
+                    <span className="font-semibold text-slate-800">{cleanDuplicateGelar(j.guru_nama)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{j.mapel}</span>
                     <span aria-hidden="true">·</span>
@@ -516,7 +517,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Guru Pengampu</span>
-                <span className="font-bold text-slate-900 block truncate">{reviewingJournal.guru_nama}</span>
+                <span className="font-bold text-slate-900 block truncate">{cleanDuplicateGelar(reviewingJournal.guru_nama)}</span>
                 {reviewingJournal.guru_nip && (
                   <span className="text-[10px] text-slate-500 font-mono block mt-0.5">
                     NIP. {formatNip(reviewingJournal.guru_nip)}
@@ -846,7 +847,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 truncate">{pj.materi}</div>
                       <div className="text-[11px] text-slate-500">
-                        {pj.guru_nama} • {pj.mapel} ({pj.kelas}) • {formatTanggalDMY(pj.tanggal)}
+                        {cleanDuplicateGelar(pj.guru_nama)} • {pj.mapel} ({pj.kelas}) • {formatTanggalDMY(pj.tanggal)}
                       </div>
                     </div>
                     <span className="shrink-0 text-[10px] font-mono font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">
@@ -1013,7 +1014,7 @@ export const KepsekValidationList: React.FC<KepsekValidationListProps> = ({
               <ShieldCheck className="w-5 h-5 text-purple-700 shrink-0" />
               <div className="text-xs text-purple-950">
                 <div className="font-bold">
-                  Penandatangan: {currentUser.nama}{currentUser.gelar ? ', ' + currentUser.gelar : ''}
+                  Penandatangan: {formatNamaDenganGelar(currentUser.nama, currentUser.gelar)}
                 </div>
                 <div className="text-[11px] text-purple-700 font-mono mt-0.5">
                   NIP. {formatNip(currentUser.nip)}

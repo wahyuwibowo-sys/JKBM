@@ -16,6 +16,7 @@ import {
 import { DEFAULT_LOGO_SIDAYU, DEFAULT_LOGO_JATIM } from '../../data/defaultLogos';
 import { formatNip } from '../../utils/nipFormatter';
 import { formatTanggalDMY, getNamaBulan } from '../../utils/dateFormatter';
+import { cleanDuplicateGelar, formatNamaDenganGelar } from '../../utils/nameFormatter';
 import { resolveAlokasiWaktuLabel } from '../../utils/alokasiWaktu';
 import { ResolvedPhotoImg } from '../common/ResolvedPhotoImg';
 
@@ -137,10 +138,11 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
 
   const selectedTeacherObj = teachers.find((t) => t.nip === filterGuru);
   const displayTeacherName = selectedTeacherObj
-    ? (selectedTeacherObj.gelar ? `${selectedTeacherObj.nama}, ${selectedTeacherObj.gelar}` : selectedTeacherObj.nama)
+    ? formatNamaDenganGelar(selectedTeacherObj.nama, selectedTeacherObj.gelar)
     : currentUser && currentUser.role === 'guru'
-    ? `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`
+    ? formatNamaDenganGelar(currentUser.nama, currentUser.gelar)
     : 'Ahmad Heru Wahyu Wibowo, S.Pd';
+  const displayKepsekName = cleanDuplicateGelar(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd');
 
   // Journals to show in 'per-pertemuan' mode
   const singleModeJournals =
@@ -862,7 +864,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                       >
                         <OfficialQRCode
                           guruNama={displayTeacherName}
-                          kepsekNama={config.kepala_sekolah}
+                          kepsekNama={displayKepsekName}
                           semester={filterSemester}
                           size={108}
                           logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
@@ -870,7 +872,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                       </div>
                     </div>
                     <div className="mt-2 text-center">
-                      <p className="font-bold text-slate-900 underline text-xs">{config.kepala_sekolah}</p>
+                      <p className="font-bold text-slate-900 underline text-xs">{displayKepsekName}</p>
                       <p className="text-[11px] text-slate-600">NIP. {formatNip(config.nip_kepala_sekolah)}</p>
                     </div>
                   </div>
@@ -895,7 +897,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                       >
                         <OfficialQRCode
                           guruNama={displayTeacherName}
-                          kepsekNama={config.kepala_sekolah}
+                          kepsekNama={displayKepsekName}
                           semester={filterSemester}
                           size={108}
                           logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
@@ -929,7 +931,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                       >
                         <OfficialQRCode
                           guruNama={displayTeacherName}
-                          kepsekNama={config.kepala_sekolah}
+                          kepsekNama={displayKepsekName}
                           semester={filterSemester}
                           size={108}
                           logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
@@ -965,7 +967,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                       >
                         <OfficialQRCode
                           guruNama={displayTeacherName}
-                          kepsekNama={config.kepala_sekolah}
+                          kepsekNama={displayKepsekName}
                           semester={filterSemester}
                           size={108}
                           logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
@@ -973,7 +975,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                       </div>
                     </div>
                     <div className="mt-2 text-center">
-                      <p className="font-bold text-slate-900 underline text-xs">{config.kepala_sekolah}</p>
+                      <p className="font-bold text-slate-900 underline text-xs">{displayKepsekName}</p>
                       <p className="text-[11px] text-slate-600">NIP. {formatNip(config.nip_kepala_sekolah)}</p>
                     </div>
                   </div>
@@ -1056,10 +1058,10 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                   <div className="shrink-0 w-16 sm:w-20 print:w-16 hidden sm:block print:block" aria-hidden="true" />
                 </div>
 
-                {/* Judul Lembar Jurnal */}
+                {/* Judul Jurnal */}
                 <div className="text-center my-2.5 print:my-1.5 break-inside-avoid">
                   <h2 className="text-sm sm:text-base print:text-[12.5px] font-black uppercase text-slate-900 tracking-wide underline">
-                    LEMBAR JURNAL PEMBELAJARAN MENDALAM
+                    JURNAL PEMBELAJARAN MENDALAM
                   </h2>
                   <div className="text-xs print:text-[9.5px] text-slate-600 font-mono mt-0.5">
                     ID Jurnal: {jurnal.id} • Tanggal: {formatTanggalDMY(jurnal.tanggal)} • Status Validasi: {jurnal.status}
@@ -1072,7 +1074,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                     <tbody>
                       <tr className="border-b border-slate-200">
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800 w-36 print:w-28">Guru Pengampu</td>
-                        <td className="p-2 print:py-1 print:px-2.5 font-bold text-slate-900">{jurnal.guru_nama}</td>
+                        <td className="p-2 print:py-1 print:px-2.5 font-bold text-slate-900">{cleanDuplicateGelar(jurnal.guru_nama)}</td>
                         <td className="p-2 print:py-1 print:px-2.5 bg-slate-100/80 font-bold text-slate-800 w-28 print:w-20">Kelas</td>
                         <td className="p-2 print:py-1 print:px-2.5 font-bold text-emerald-900">{jurnal.kelas}</td>
                       </tr>
@@ -1195,7 +1197,7 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                     </div>
                     {jurnal.tanggal_validasi && (
                       <span className="text-[9.5px] print:text-[8.5px] text-purple-700 font-mono mt-1 block">
-                        Divalidasi: {formatTanggalDMY(jurnal.tanggal_validasi)} oleh {jurnal.validator_nama}
+                        Divalidasi: {formatTanggalDMY(jurnal.tanggal_validasi)} oleh {cleanDuplicateGelar(jurnal.validator_nama)}
                       </span>
                     )}
                   </div>
@@ -1258,14 +1260,14 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                             title="Klik untuk melihat verifikasi tanda tangan elektronik"
                           >
                             <OfficialQRCode
-                              guruNama={jurnal.guru_nama}
-                              kepsekNama={config.kepala_sekolah}
+                              guruNama={cleanDuplicateGelar(jurnal.guru_nama)}
+                              kepsekNama={displayKepsekName}
                               semester={filterSemester}
                               size={72}
                               logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
                             />
                           </div>
-                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{config.kepala_sekolah}</p>
+                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{displayKepsekName}</p>
                           <p className="text-[10px] print:text-[9px] text-slate-600">NIP. {formatNip(config.nip_kepala_sekolah)}</p>
                         </div>
 
@@ -1285,14 +1287,14 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                             title="Klik untuk melihat verifikasi tanda tangan elektronik"
                           >
                             <OfficialQRCode
-                              guruNama={jurnal.guru_nama}
-                              kepsekNama={config.kepala_sekolah}
+                              guruNama={cleanDuplicateGelar(jurnal.guru_nama)}
+                              kepsekNama={displayKepsekName}
                               semester={filterSemester}
                               size={72}
                               logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
                             />
                           </div>
-                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{jurnal.guru_nama}</p>
+                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{cleanDuplicateGelar(jurnal.guru_nama)}</p>
                           <p className="text-[10px] print:text-[9px] text-slate-600">NIP. {formatNip(jurnal.guru_nip)}</p>
                         </div>
                       </>
@@ -1314,14 +1316,14 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                             title="Klik untuk melihat verifikasi tanda tangan elektronik"
                           >
                             <OfficialQRCode
-                              guruNama={jurnal.guru_nama}
-                              kepsekNama={config.kepala_sekolah}
+                              guruNama={cleanDuplicateGelar(jurnal.guru_nama)}
+                              kepsekNama={displayKepsekName}
                               semester={filterSemester}
                               size={72}
                               logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
                             />
                           </div>
-                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{jurnal.guru_nama}</p>
+                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{cleanDuplicateGelar(jurnal.guru_nama)}</p>
                           <p className="text-[10px] print:text-[9px] text-slate-600">NIP. {formatNip(jurnal.guru_nip)}</p>
                         </div>
 
@@ -1339,14 +1341,14 @@ export const ReportPrintView: React.FC<ReportPrintViewProps> = ({
                             title="Klik untuk melihat verifikasi tanda tangan elektronik"
                           >
                             <OfficialQRCode
-                              guruNama={jurnal.guru_nama}
-                              kepsekNama={config.kepala_sekolah}
+                              guruNama={cleanDuplicateGelar(jurnal.guru_nama)}
+                              kepsekNama={displayKepsekName}
                               semester={filterSemester}
                               size={72}
                               logoUrl={config.logo_url || DEFAULT_LOGO_SIDAYU}
                             />
                           </div>
-                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{config.kepala_sekolah}</p>
+                          <p className="font-bold text-slate-900 underline text-xs print:text-[10.5px] mt-1">{displayKepsekName}</p>
                           <p className="text-[10px] print:text-[9px] text-slate-600">NIP. {formatNip(config.nip_kepala_sekolah)}</p>
                         </div>
                       </>

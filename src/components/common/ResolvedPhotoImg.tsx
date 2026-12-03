@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import {
-  getPhotoFromIndexedDB,
-  findPhotoForJurnalInIndexedDB,
+  getPhotoFromMemoryCache,
+  primePhotoMemoryCache,
+  getPhotoDataUrlFromIndexedDB,
+  findPhotoDataUrlForJurnalInIndexedDB,
   cacheDataUrlToIndexedDB,
   backfillIdbPhotoToCloud,
 } from '../../services/photoStorageService';
@@ -37,21 +39,18 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
   ...rest
 }) => {
   const isCustomRef = Boolean(src && (src.startsWith('idb://') || src.startsWith('fs://')));
-  const [resolvedSrc, setResolvedSrc] = useState<string>(isCustomRef ? '' : src);
-  const [isLoading, setIsLoading] = useState<boolean>(isCustomRef);
+  const initialMemoryHit = isCustomRef ? getPhotoFromMemoryCache(src) : null;
+  const [resolvedSrc, setResolvedSrc] = useState<string>(
+    isCustomRef ? initialMemoryHit || '' : src
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(isCustomRef && !initialMemoryHit);
   const [hasFailed, setHasFailed] = useState<boolean>(false);
   const fallbackAttemptRef = useRef<number>(0);
-  const createdObjectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
     fallbackAttemptRef.current = 0;
     setHasFailed(false);
-
-    if (createdObjectUrlRef.current) {
-      URL.revokeObjectURL(createdObjectUrlRef.current);
-      createdObjectUrlRef.current = null;
-    }
 
     if (!src) {
       setResolvedSrc('');
@@ -59,61 +58,63 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
       return;
     }
 
-    const setResolvedSafe = (url: string) => {
-      if (!active) {
-        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-        return;
-      }
-      if (url.startsWith('blob:')) {
-        createdObjectUrlRef.current = url;
+    const setResolvedSafe = (url: string, cacheKey?: string) => {
+      if (!active) return;
+      if (cacheKey && url.startsWith('data:image')) {
+        primePhotoMemoryCache(cacheKey, url);
       }
       setResolvedSrc(url);
       setIsLoading(false);
       setHasFailed(false);
     };
 
-    const tryCacheAndResolveDataUrl = async (photoKey: string, dataUrl: string) => {
-      const blobUrl = await cacheDataUrlToIndexedDB(photoKey, dataUrl);
-      if (blobUrl) {
-        setResolvedSafe(blobUrl);
-      } else {
-        setResolvedSafe(dataUrl);
-      }
-    };
-
     if (src.startsWith('idb://') || src.startsWith('fs://')) {
+      const memHit = getPhotoFromMemoryCache(src);
+      if (memHit) {
+        setResolvedSrc(memHit);
+        setIsLoading(false);
+        return () => {
+          active = false;
+        };
+      }
+
       setResolvedSrc('');
       setIsLoading(true);
 
       (async () => {
-        // 1. Cek cache lokal IndexedDB (instan 0ms, berfungsi offline & setelah cetak)
-        const localUrl = await getPhotoFromIndexedDB(src);
-        if (localUrl) {
-          setResolvedSafe(localUrl);
+        // 1. Cek cache lokal IndexedDB sebagai data-URL (instan, aman untuk StrictMode & cetak PDF)
+        const localDataUrl = await getPhotoDataUrlFromIndexedDB(src);
+        if (localDataUrl) {
+          setResolvedSafe(localDataUrl, src);
           if (src.startsWith('idb://') && jurnalId) {
             backfillIdbPhotoToCloud(src, jurnalId).catch(() => {});
           }
           return;
         }
 
-        // 2. Ambil dari Firestore /jurnal_photos/{photoId} (lintas perangkat Guru -> Kepsek)
+        // 2. Ambil dari Firestore /jurnal_photos/{photoId} (termasuk getDocFromServer fallback)
         const cloudByPhotoId = await getJurnalPhotoFromFirebase(src);
         if (cloudByPhotoId) {
-          await tryCacheAndResolveDataUrl(src, cloudByPhotoId);
+          setResolvedSafe(cloudByPhotoId, src);
+          cacheDataUrlToIndexedDB(src, cloudByPhotoId).catch(() => {});
           return;
         }
 
         // 3. Fallback cari berdasarkan jurnalId di IndexedDB lokal lalu Firestore
         if (jurnalId) {
-          const idbRecovered = await findPhotoForJurnalInIndexedDB(jurnalId);
+          const idbRecovered = await findPhotoDataUrlForJurnalInIndexedDB(jurnalId);
           if (idbRecovered) {
-            setResolvedSafe(idbRecovered);
+            setResolvedSafe(idbRecovered, src);
+            if (src.startsWith('idb://')) {
+              backfillIdbPhotoToCloud(src, jurnalId).catch(() => {});
+            }
             return;
           }
 
           const cloudByJurnalId = await findJurnalPhotoByJurnalIdInFirebase(jurnalId);
           if (cloudByJurnalId) {
-            await tryCacheAndResolveDataUrl(src, cloudByJurnalId);
+            setResolvedSafe(cloudByJurnalId, src);
+            cacheDataUrlToIndexedDB(src, cloudByJurnalId).catch(() => {});
             return;
           }
         }
@@ -130,10 +131,6 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
 
     return () => {
       active = false;
-      if (createdObjectUrlRef.current) {
-        URL.revokeObjectURL(createdObjectUrlRef.current);
-        createdObjectUrlRef.current = null;
-      }
     };
   }, [src, jurnalId]);
 
@@ -160,23 +157,20 @@ export const ResolvedPhotoImg: React.FC<ResolvedPhotoImgProps> = ({
     // 2. Pulihkan dari IndexedDB atau Firestore /jurnal_photos berdasarkan jurnalId
     if (jurnalId && fallbackAttemptRef.current < 99) {
       fallbackAttemptRef.current = 99;
-      const recoveredIdb = await findPhotoForJurnalInIndexedDB(jurnalId);
+      const recoveredIdb = await findPhotoDataUrlForJurnalInIndexedDB(jurnalId);
       if (recoveredIdb) {
-        if (recoveredIdb.startsWith('blob:')) createdObjectUrlRef.current = recoveredIdb;
+        primePhotoMemoryCache(src, recoveredIdb);
         setResolvedSrc(recoveredIdb);
         return;
       }
 
       const recoveredCloud = await findJurnalPhotoByJurnalIdInFirebase(jurnalId);
       if (recoveredCloud) {
-        const photoKey = src.startsWith('fs://') || src.startsWith('idb://') ? src : `foto_${jurnalId}_cloud`;
-        const cachedBlobUrl = await cacheDataUrlToIndexedDB(photoKey, recoveredCloud);
-        if (cachedBlobUrl) {
-          createdObjectUrlRef.current = cachedBlobUrl;
-          setResolvedSrc(cachedBlobUrl);
-        } else {
-          setResolvedSrc(recoveredCloud);
-        }
+        const photoKey =
+          src.startsWith('fs://') || src.startsWith('idb://') ? src : `foto_${jurnalId}_cloud`;
+        primePhotoMemoryCache(photoKey, recoveredCloud);
+        cacheDataUrlToIndexedDB(photoKey, recoveredCloud).catch(() => {});
+        setResolvedSrc(recoveredCloud);
         return;
       }
     }

@@ -13,6 +13,7 @@ import { StorageService } from './services/storageService';
 import { Sidebar } from './components/Sidebar';
 import { LoginView } from './components/auth/LoginView';
 import { formatNip } from './utils/nipFormatter';
+import { cleanDuplicateGelar, formatNamaDenganGelar } from './utils/nameFormatter';
 import { FileSpreadsheet, QrCode, Sparkles, LogOut, Share2, Menu } from 'lucide-react';
 import { ShareAppModal } from './components/common/ShareAppModal';
 import { ChangePasswordModal } from './components/auth/ChangePasswordModal';
@@ -335,7 +336,7 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span className="font-medium">T.A. 2026/2027</span>
                 <span aria-hidden="true">·</span>
-                <span>Kepsek: {config.kepala_sekolah}</span>
+                <span>Kepsek: {cleanDuplicateGelar(config.kepala_sekolah)}</span>
               </div>
               <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-tight mt-0.5 truncate">
                 {currentTab === 'guru-dashboard' && 'Dashboard Guru'}
@@ -406,8 +407,7 @@ export default function App() {
             <div className="hidden lg:flex items-center gap-2">
               <div className="text-right">
                 <div className="text-xs font-bold text-slate-900 leading-tight">
-                  {currentUser.nama}
-                  {currentUser.gelar ? `, ${currentUser.gelar}` : ''}
+                  {formatNamaDenganGelar(currentUser.nama, currentUser.gelar)}
                 </div>
                 <div className="text-[10px] text-slate-500 font-mono tabular-nums">
                   NIP {formatNip(currentUser.nip)}
@@ -595,7 +595,7 @@ export default function App() {
               <span>• E-Jurnal Pembelajaran Mendalam</span>
             </div>
             <div>
-              Kepala Sekolah: <strong className="text-slate-800">{config.kepala_sekolah}</strong> • Terverifikasi Google Apps Script &amp; Spreadsheet
+              Kepala Sekolah: <strong className="text-slate-800">{cleanDuplicateGelar(config.kepala_sekolah)}</strong> • Terverifikasi Google Apps Script &amp; Spreadsheet
             </div>
           </div>
         </footer>
@@ -623,9 +623,9 @@ export default function App() {
             : 'Genap'
         }
         guruNama={
-          verificationJournal?.guru_nama ||
+          cleanDuplicateGelar(verificationJournal?.guru_nama) ||
           (currentUser.role === 'guru'
-            ? `${currentUser.nama}${currentUser.gelar ? ', ' + currentUser.gelar : ''}`
+            ? formatNamaDenganGelar(currentUser.nama, currentUser.gelar)
             : 'Ahmad Heru Wahyu Wibowo, S.Pd')
         }
       />

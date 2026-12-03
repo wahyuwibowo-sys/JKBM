@@ -29,6 +29,31 @@ function setSessionFlag(key: string, ttlMs = BLOCK_TTL_MS): void {
   } catch {}
 }
 
+// Memory cache data:image/... untuk render instan 0ms (tahan StrictMode & selalu tercetak di PDF)
+const memoryPhotoCache = new Map<string, string>();
+const MAX_MEMORY_PHOTO_CACHE = 150;
+
+function normalizePhotoCacheKey(idOrUrl?: string | null): string {
+  if (!idOrUrl) return '';
+  return idOrUrl.replace(/^(idb|fs):\/\//, '').trim();
+}
+
+export function getPhotoFromMemoryCache(idOrUrl?: string | null): string | null {
+  const key = normalizePhotoCacheKey(idOrUrl);
+  if (!key) return null;
+  return memoryPhotoCache.get(key) || null;
+}
+
+export function primePhotoMemoryCache(idOrUrl?: string | null, dataUrl?: string | null): void {
+  const key = normalizePhotoCacheKey(idOrUrl);
+  if (!key || !dataUrl || !dataUrl.startsWith('data:image')) return;
+  if (memoryPhotoCache.size >= MAX_MEMORY_PHOTO_CACHE && !memoryPhotoCache.has(key)) {
+    const firstKey = memoryPhotoCache.keys().next().value;
+    if (firstKey) memoryPhotoCache.delete(firstKey);
+  }
+  memoryPhotoCache.set(key, dataUrl);
+}
+
 // IndexedDB configuration for high-capacity offline/local photo storage
 const IDB_NAME = 'ejurnal_photo_cache_v1';
 const IDB_STORE = 'eviden_photos';
@@ -68,33 +93,60 @@ export async function savePhotoToIndexedDB(id: string, blob: Blob): Promise<stri
   }
 }
 
-export async function getPhotoFromIndexedDB(idOrUrl: string): Promise<string | null> {
+async function getBlobFromIndexedDB(cleanId: string, jurnalId?: string): Promise<Blob | null> {
   try {
-    const cleanId = idOrUrl.replace(/^(idb|fs):\/\//, '');
     const db = await openPhotoDB();
-    return new Promise((resolve) => {
+    const direct = await new Promise<Blob | null>((resolve) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
       const store = tx.objectStore(IDB_STORE);
       const req = store.get(cleanId);
-      req.onsuccess = () => {
-        if (req.result && req.result.blob) {
-          resolve(URL.createObjectURL(req.result.blob));
-        } else {
-          resolve(null);
-        }
-      };
+      req.onsuccess = () => resolve(req.result?.blob || null);
       req.onerror = () => resolve(null);
     });
+    if (direct) return direct;
+
+    if (jurnalId) {
+      return await new Promise<Blob | null>((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const items = (req.result || []) as Array<{ id: string; blob?: Blob; createdAt?: number }>;
+          const matches = items
+            .filter((item) => item.id && item.id.includes(`foto_${jurnalId}_`) && item.blob)
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          resolve(matches.length > 0 && matches[0].blob ? matches[0].blob : null);
+        };
+        req.onerror = () => resolve(null);
+      });
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-export async function findPhotoForJurnalInIndexedDB(jurnalId: string): Promise<string | null> {
+export async function getPhotoDataUrlFromIndexedDB(idOrUrl: string): Promise<string | null> {
+  const cached = getPhotoFromMemoryCache(idOrUrl);
+  if (cached) return cached;
+  try {
+    const cleanId = normalizePhotoCacheKey(idOrUrl);
+    if (!cleanId) return null;
+    const blob = await getBlobFromIndexedDB(cleanId);
+    if (!blob) return null;
+    const dataUrl = await blobToDataUrl(blob);
+    primePhotoMemoryCache(cleanId, dataUrl);
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
+export async function findPhotoDataUrlForJurnalInIndexedDB(jurnalId: string): Promise<string | null> {
   if (!jurnalId) return null;
   try {
     const db = await openPhotoDB();
-    return new Promise((resolve) => {
+    const match = await new Promise<{ id: string; blob: Blob } | null>((resolve) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
       const store = tx.objectStore(IDB_STORE);
       const req = store.getAll();
@@ -104,16 +156,28 @@ export async function findPhotoForJurnalInIndexedDB(jurnalId: string): Promise<s
           .filter((item) => item.id && item.id.includes(`foto_${jurnalId}_`) && item.blob)
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         if (matches.length > 0 && matches[0].blob) {
-          resolve(URL.createObjectURL(matches[0].blob));
+          resolve({ id: matches[0].id, blob: matches[0].blob });
         } else {
           resolve(null);
         }
       };
       req.onerror = () => resolve(null);
     });
+    if (!match) return null;
+    const dataUrl = await blobToDataUrl(match.blob);
+    primePhotoMemoryCache(match.id, dataUrl);
+    return dataUrl;
   } catch {
     return null;
   }
+}
+
+export async function getPhotoFromIndexedDB(idOrUrl: string): Promise<string | null> {
+  return getPhotoDataUrlFromIndexedDB(idOrUrl);
+}
+
+export async function findPhotoForJurnalInIndexedDB(jurnalId: string): Promise<string | null> {
+  return findPhotoDataUrlForJurnalInIndexedDB(jurnalId);
 }
 
 export function base64ToBlob(base64: string, mimeType = 'image/jpeg'): Blob {
@@ -135,10 +199,12 @@ export function base64ToBlob(base64: string, mimeType = 'image/jpeg'): Blob {
 
 export async function cacheDataUrlToIndexedDB(photoId: string, dataUrl: string): Promise<string | null> {
   try {
-    const cleanId = photoId.replace(/^(fs|idb):\/\//, '');
+    const cleanId = normalizePhotoCacheKey(photoId);
+    if (!cleanId || !dataUrl) return null;
+    primePhotoMemoryCache(cleanId, dataUrl);
     const blob = base64ToBlob(dataUrl);
     await savePhotoToIndexedDB(cleanId, blob);
-    return URL.createObjectURL(blob);
+    return dataUrl;
   } catch {
     return null;
   }
@@ -147,19 +213,12 @@ export async function cacheDataUrlToIndexedDB(photoId: string, dataUrl: string):
 export async function backfillIdbPhotoToCloud(
   photoIdOrUrl: string,
   jurnalId?: string
-): Promise<boolean> {
-  if (!photoIdOrUrl || !jurnalId) return false;
+): Promise<'synced' | 'missing_local' | 'failed'> {
+  if (!photoIdOrUrl || !jurnalId) return 'missing_local';
   try {
-    const cleanId = photoIdOrUrl.replace(/^(idb|fs):\/\//, '');
-    const db = await openPhotoDB();
-    const blob = await new Promise<Blob | null>((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.get(cleanId);
-      req.onsuccess = () => resolve(req.result?.blob || null);
-      req.onerror = () => resolve(null);
-    });
-    if (!blob) return false;
+    const cleanId = normalizePhotoCacheKey(photoIdOrUrl);
+    const blob = await getBlobFromIndexedDB(cleanId, jurnalId);
+    if (!blob) return 'missing_local';
 
     let dataUrl = await blobToDataUrl(blob);
     if (dataUrl.length > 340000) {
@@ -172,10 +231,12 @@ export async function backfillIdbPhotoToCloud(
       dataUrl = await blobToDataUrl(tight.blob);
       URL.revokeObjectURL(tight.objectUrl);
     }
-    if (dataUrl.length > 340000) return false;
-    return await syncJurnalPhotoToFirebase(cleanId, jurnalId, dataUrl);
+    if (dataUrl.length > 340000) return 'failed';
+    primePhotoMemoryCache(cleanId, dataUrl);
+    const ok = await syncJurnalPhotoToFirebase(cleanId, jurnalId, dataUrl);
+    return ok ? 'synced' : 'failed';
   } catch {
-    return false;
+    return 'failed';
   }
 }
 
@@ -221,7 +282,6 @@ export async function autoBackfillLocalIdbPhotos(
       if (typeof ref !== 'string' || !ref.startsWith('idb://')) continue;
       const cleanId = ref.replace(/^idb:\/\//, '').trim();
       if (!cleanId || alreadyBackfilled.has(cleanId) || sessionBackfillChecked.has(cleanId)) continue;
-      sessionBackfillChecked.add(cleanId);
       candidates.push({ cleanId, ref, jurnalId: j.id });
     }
   }
@@ -231,9 +291,12 @@ export async function autoBackfillLocalIdbPhotos(
   isBackfillRunning = true;
   try {
     for (const item of candidates) {
-      const ok = await backfillIdbPhotoToCloud(item.ref, item.jurnalId);
-      if (ok) {
+      const status = await backfillIdbPhotoToCloud(item.ref, item.jurnalId);
+      if (status === 'synced') {
+        sessionBackfillChecked.add(item.cleanId);
         markPhotoAsBackfilled(item.cleanId);
+      } else if (status === 'missing_local') {
+        sessionBackfillChecked.add(item.cleanId);
       }
     }
   } catch {
@@ -489,11 +552,12 @@ export class PhotoStorageService {
         await savePhotoToIndexedDB(photoId, tight.blob).catch(() => {});
       }
       cachedDataUrl = dataUrlForFirestore;
+      primePhotoMemoryCache(photoId, dataUrlForFirestore);
 
       if (dataUrlForFirestore.length <= 340000) {
         const synced = await Promise.race([
           syncJurnalPhotoToFirebase(photoId, cleanJurnalId, dataUrlForFirestore),
-          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 6000)),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 12000)),
         ]);
         if (synced) {
           // Arsipkan ke Google Drive via GAS secara opsional di latar belakang tanpa menggantikan URL utama
