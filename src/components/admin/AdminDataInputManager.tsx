@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AppConfig,
   User,
@@ -13,6 +13,7 @@ import { StorageService } from '../../services/storageService';
 import {
   syncUserToFirebase,
   syncCPTPToFirebase,
+  syncCPTPBatchToFirebase,
   deleteCPTPFromFirebase,
   addDeletedSeedCptpIds,
   SEED_CPTP_IDS,
@@ -21,6 +22,13 @@ import { formatNip } from '../../utils/nipFormatter';
 import { cleanDuplicateGelar, formatNamaDenganGelar } from '../../utils/nameFormatter';
 import { analyzeTPForATP, generateATPFromTP } from '../../utils/narrativeGenerator';
 import { groupCptpByMapelAndElemen, resolveCanonicalElemen } from '../../utils/cptpGrouping';
+import { ImportApplySummary, MasterDataImportPanel } from './MasterDataImportPanel';
+import {
+  ImportMode,
+  MasterImportContext,
+  ParsedGuruImport,
+  ParsedSekolahImport,
+} from '../../utils/masterDataImport';
 import {
   PlusCircle,
   Edit2,
@@ -159,13 +167,14 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     }
 
     const nipClean = StorageService.cleanNip(guruForm.nip);
-    const emailClean = guruForm.email.trim() || `${guruForm.nama.toLowerCase().replace(/[^a-z0-9]/g, '.')}@smkn1sidayu.sch.id`;
+    const cleanedNama = cleanDuplicateGelar(guruForm.nama.trim());
+    const emailClean = guruForm.email.trim() || `${cleanedNama.toLowerCase().replace(/[^a-z0-9]/g, '.')}@smkn1sidayu.sch.id`;
 
     // 1. Update Guru List
     const currentTeachers = [...StorageService.getGuruList()];
     const guruData: Guru = {
       kode_guru: Number(guruForm.kode_guru) || 1,
-      nama: guruForm.nama.trim(),
+      nama: cleanedNama,
       nip: nipClean,
       email: emailClean,
       gelar: guruForm.gelar.trim(),
@@ -200,7 +209,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     const userData: User = {
       id: existingUserIdx >= 0 ? currentUsers[existingUserIdx].id : `USR-GURU-${String(guruForm.kode_guru).padStart(2, '0')}`,
       username: existingUserIdx >= 0 ? currentUsers[existingUserIdx].username : usernameClean,
-      nama: guruForm.nama.trim(),
+      nama: cleanedNama,
       nip: nipClean,
       role: guruForm.role,
       kode_guru: Number(guruForm.kode_guru),
@@ -274,11 +283,16 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     };
 
     if (mapelEditKode) {
-      const idx = currentMapel.findIndex((m) => m.kode === mapelEditKode);
+      const idx = currentMapel.findIndex((m) => m.kode.toUpperCase() === mapelEditKode.toUpperCase());
       if (idx >= 0) currentMapel[idx] = itemData;
       else currentMapel.push(itemData);
     } else {
-      currentMapel.push(itemData);
+      const existingIdx = currentMapel.findIndex((m) => m.kode.toUpperCase() === itemData.kode);
+      if (existingIdx >= 0) {
+        currentMapel[existingIdx] = { ...currentMapel[existingIdx], ...itemData };
+      } else {
+        currentMapel.push(itemData);
+      }
     }
 
     StorageService.saveMapelList(currentMapel);
@@ -336,7 +350,14 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       if (idx >= 0) currentKelas[idx] = itemData;
       else currentKelas.push(itemData);
     } else {
-      currentKelas.push(itemData);
+      const existingIdx = currentKelas.findIndex(
+        (k) => k.id === itemData.id || k.nama.toUpperCase() === itemData.nama
+      );
+      if (existingIdx >= 0) {
+        currentKelas[existingIdx] = { ...currentKelas[existingIdx], ...itemData, id: currentKelas[existingIdx].id };
+      } else {
+        currentKelas.push(itemData);
+      }
     }
 
     StorageService.saveKelasList(currentKelas);
@@ -384,13 +405,20 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     const currentJadwal = [...StorageService.getJadwalList()];
     const selectedGuru = teachers.find((t) => t.nip === jadwalForm.guru_nip);
     const selectedMapel = mapelList.find((m) => m.kode === jadwalForm.mapel_kode);
+    const fallbackCptp = cptpList.find(
+      (c) => c.mapel_kode.toUpperCase() === (jadwalForm.mapel_kode || '').toUpperCase()
+    );
 
     const idClean = jadwalEditId || `JADWAL-${Date.now()}`;
     const itemData: JadwalMengajar = {
       ...jadwalForm,
       id: idClean,
+      guru_nip: StorageService.cleanNip(jadwalForm.guru_nip),
       guru_nama: selectedGuru?.nama || jadwalForm.guru_nama,
       mapel_nama: selectedMapel?.nama || jadwalForm.mapel_nama,
+      cp: jadwalForm.cp?.trim() || fallbackCptp?.cp || '',
+      tp: jadwalForm.tp?.trim() || fallbackCptp?.tp || '',
+      atp: jadwalForm.atp?.trim() || fallbackCptp?.atp || '',
     };
 
     if (jadwalEditId) {
@@ -486,7 +514,9 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       return;
     }
     const currentList = [...StorageService.getCPTPList()];
-    const cleanId = cptpEditId || `CPTP-${Date.now()}`;
+    const cleanId =
+      cptpEditId ||
+      `CPTP-CUSTOM-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const trimmedAtp = (cptpForm.atp || '').trim();
     const finalAtp = trimmedAtp || generateATPFromTP(cptpForm.tp);
 
@@ -534,11 +564,27 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
   // ==========================================
   const [sekolahForm, setSekolahForm] = useState({
     sekolah: config.sekolah || 'SMKN 1 Sidayu Gresik',
-    kepala_sekolah: config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.M.',
-    nip_kepala_sekolah: config.nip_kepala_sekolah || '196909061997032004',
+    kepala_sekolah: cleanDuplicateGelar(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd'),
+    nip_kepala_sekolah: config.nip_kepala_sekolah || '197208311997022004',
     tahun_ajaran: config.tahun_ajaran || '2026/2027',
     semester: config.semester || 'Ganjil',
   });
+
+  useEffect(() => {
+    setSekolahForm({
+      sekolah: config.sekolah || 'SMKN 1 Sidayu Gresik',
+      kepala_sekolah: cleanDuplicateGelar(config.kepala_sekolah || 'Arni Sulistyowati, S.Pd., M.Pd'),
+      nip_kepala_sekolah: config.nip_kepala_sekolah || '197208311997022004',
+      tahun_ajaran: config.tahun_ajaran || '2026/2027',
+      semester: config.semester || 'Ganjil',
+    });
+  }, [
+    config.sekolah,
+    config.kepala_sekolah,
+    config.nip_kepala_sekolah,
+    config.tahun_ajaran,
+    config.semester,
+  ]);
 
   const handleSaveSekolah = (e: React.FormEvent) => {
     e.preventDefault();
@@ -552,6 +598,324 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     onUpdateConfig(updated);
     onRefreshAllData();
     showSuccess('Identitas Sekolah & Kepala Sekolah berhasil diperbarui!');
+  };
+
+  // ==========================================
+  // 7. KONTEKS & HANDLER IMPOR TEMPLATE EXCEL/CSV
+  // ==========================================
+  const importContext: MasterImportContext = {
+    teachers,
+    users,
+    mapelList,
+    kelasList,
+    jadwalList,
+    cptpList,
+    config,
+  };
+
+  const handleImportGuru = async (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
+    const items = rows as unknown as ParsedGuruImport[];
+    const currentTeachers = [...StorageService.getGuruList()];
+    const currentUsers = [...StorageService.getUsers()];
+    const usersToSync: User[] = [];
+    const passwordsToUpdate: Array<{ userId: string; password: string }> = [];
+    let added = 0;
+    let updatedCount = 0;
+
+    for (const item of items) {
+      const nipClean = StorageService.cleanNip(item.nip);
+      const guruData: Guru = {
+        kode_guru: item.kode_guru,
+        nama: cleanDuplicateGelar(item.nama),
+        nip: nipClean,
+        email: item.email,
+        gelar: item.gelar,
+        mapel_diampu: item.mapel_diampu,
+        jurusan: item.jurusan,
+      };
+
+      const existingGuruIdx = currentTeachers.findIndex(
+        (t) =>
+          t.kode_guru === guruData.kode_guru ||
+          (nipClean !== '-' && StorageService.cleanNip(t.nip) === nipClean)
+      );
+
+      if (existingGuruIdx >= 0 && mode === 'upsert') {
+        currentTeachers[existingGuruIdx] = {
+          ...currentTeachers[existingGuruIdx],
+          ...guruData,
+          mapel_diampu:
+            guruData.mapel_diampu.length > 0
+              ? guruData.mapel_diampu
+              : currentTeachers[existingGuruIdx].mapel_diampu,
+        };
+        updatedCount += 1;
+      } else if (existingGuruIdx >= 0 && mode === 'append') {
+        continue;
+      } else {
+        currentTeachers.push(guruData);
+        added += 1;
+      }
+
+      const usernameClean = guruData.nama.toLowerCase().replace(/[^a-z0-9]/g, '.').replace(/\.+/g, '.');
+      const existingUserIdx = currentUsers.findIndex(
+        (u) =>
+          (u.kode_guru != null && u.kode_guru === guruData.kode_guru) ||
+          (nipClean !== '-' && StorageService.cleanNip(u.nip) === nipClean)
+      );
+
+      const userData: User = {
+        id:
+          existingUserIdx >= 0
+            ? currentUsers[existingUserIdx].id
+            : `USR-GURU-${String(guruData.kode_guru).padStart(2, '0')}`,
+        username: existingUserIdx >= 0 ? currentUsers[existingUserIdx].username : usernameClean,
+        nama: guruData.nama,
+        nip: nipClean,
+        role: item.role,
+        kode_guru: guruData.kode_guru,
+        gelar: guruData.gelar,
+        email: guruData.email,
+        mapel_diampu:
+          guruData.mapel_diampu.length > 0
+            ? guruData.mapel_diampu
+            : existingUserIdx >= 0
+            ? currentUsers[existingUserIdx].mapel_diampu
+            : [],
+        jurusan: guruData.jurusan,
+      };
+
+      if (existingUserIdx >= 0) {
+        currentUsers[existingUserIdx] = userData;
+      } else {
+        currentUsers.push(userData);
+      }
+      usersToSync.push(userData);
+
+      if (item.password && item.password.length >= 6) {
+        passwordsToUpdate.push({ userId: userData.id, password: item.password });
+      }
+    }
+
+    StorageService.saveGuruList(currentTeachers);
+    StorageService.saveUsers(currentUsers);
+
+    // Sync users to Firestore in small chunks to avoid overloading requests
+    for (let i = 0; i < usersToSync.length; i += 5) {
+      await Promise.allSettled(usersToSync.slice(i, i + 5).map((u) => syncUserToFirebase(u)));
+    }
+    for (const p of passwordsToUpdate) {
+      await StorageService.updateUserPassword(p.userId, p.password);
+    }
+
+    const maxCode =
+      currentTeachers.length > 0 ? Math.max(...currentTeachers.map((t) => Number(t.kode_guru) || 0)) + 1 : 1;
+    setGuruForm((prev) => ({ ...prev, kode_guru: maxCode }));
+    onRefreshAllData();
+    showSuccess(`Impor Guru selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+  };
+
+  const handleImportMapel = (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
+    const items = rows as unknown as MapelItem[];
+    const currentMapel = [...StorageService.getMapelList()];
+    let added = 0;
+    let updatedCount = 0;
+
+    for (const item of items) {
+      const kodeUpper = item.kode.trim().toUpperCase();
+      const idx = currentMapel.findIndex((m) => m.kode.toUpperCase() === kodeUpper);
+      const nextItem: MapelItem = { ...item, kode: kodeUpper };
+      if (idx >= 0) {
+        if (mode === 'upsert') {
+          currentMapel[idx] = { ...currentMapel[idx], ...nextItem };
+          updatedCount += 1;
+        }
+      } else {
+        currentMapel.push(nextItem);
+        added += 1;
+      }
+    }
+
+    StorageService.saveMapelList(currentMapel);
+    onRefreshAllData();
+    showSuccess(`Impor Mata Pelajaran selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+  };
+
+  const handleImportKelas = (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
+    const items = rows as unknown as KelasItem[];
+    const currentKelas = [...StorageService.getKelasList()];
+    let added = 0;
+    let updatedCount = 0;
+
+    for (const item of items) {
+      const namaUpper = item.nama.trim().toUpperCase();
+      const idx = currentKelas.findIndex(
+        (k) => k.id === item.id || k.nama.trim().toUpperCase() === namaUpper
+      );
+      if (idx >= 0) {
+        if (mode === 'upsert') {
+          currentKelas[idx] = { ...currentKelas[idx], ...item, id: currentKelas[idx].id, nama: namaUpper };
+          updatedCount += 1;
+        }
+      } else {
+        currentKelas.push({ ...item, nama: namaUpper });
+        added += 1;
+      }
+    }
+
+    StorageService.saveKelasList(currentKelas);
+    onRefreshAllData();
+    showSuccess(`Impor Kelas selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+  };
+
+  const handleImportJadwal = (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
+    const items = rows as unknown as JadwalMengajar[];
+    const currentJadwal = [...StorageService.getJadwalList()];
+    let added = 0;
+    let updatedCount = 0;
+
+    for (const item of items) {
+      const idx = currentJadwal.findIndex(
+        (j) =>
+          j.id === item.id ||
+          (j.hari === item.hari &&
+            j.jam_ke.toLowerCase() === item.jam_ke.toLowerCase() &&
+            j.kelas.toUpperCase() === item.kelas.toUpperCase() &&
+            j.mapel_kode.toUpperCase() === item.mapel_kode.toUpperCase())
+      );
+      if (idx >= 0) {
+        if (mode === 'upsert') {
+          currentJadwal[idx] = { ...currentJadwal[idx], ...item, id: currentJadwal[idx].id };
+          updatedCount += 1;
+        }
+      } else {
+        currentJadwal.push(item);
+        added += 1;
+      }
+    }
+
+    StorageService.saveJadwalList(currentJadwal);
+    onRefreshAllData();
+    showSuccess(`Impor Jadwal Mengajar selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+  };
+
+  const handleImportCPTP = async (
+    rows: Array<Record<string, unknown>>,
+    mode: ImportMode
+  ): Promise<ImportApplySummary> => {
+    const items = rows as unknown as KurikulumCPTP[];
+    const currentList = [...StorageService.getCPTPList()];
+    const beforeTotal = currentList.length;
+    const toSync: KurikulumCPTP[] = [];
+    let added = 0;
+    let updatedCount = 0;
+    let skipped = 0;
+
+    const makeFingerprint = (c: KurikulumCPTP) =>
+      [
+        (c.mapel_kode || '').trim().toUpperCase(),
+        (c.fase || 'F').trim().toUpperCase(),
+        (c.elemen || '').trim().toLowerCase(),
+        (c.materi_pokok || '').trim().toLowerCase(),
+        (c.cp || '').trim().toLowerCase(),
+        (c.tp || '').trim().toLowerCase(),
+      ].join('||');
+
+    const existingSignatures = new Set(currentList.map(makeFingerprint));
+    const existingIds = new Set(currentList.map((c) => c.id));
+
+    items.forEach((item, index) => {
+      const sig = makeFingerprint(item);
+
+      if (mode === 'append') {
+        // Skip only exact identical duplicates; keep all initial/existing data untouched and add new rows
+        if (existingSignatures.has(sig)) {
+          skipped += 1;
+          return;
+        }
+        const safeMapel = (item.mapel_kode || 'UMUM').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const uniqueId =
+          item.id && !existingIds.has(item.id)
+            ? item.id
+            : `CPTP-IMP-${safeMapel || 'UMUM'}-${Date.now()}-${index}-${Math.random()
+                .toString(36)
+                .slice(2, 6)
+                .toUpperCase()}`;
+
+        const nextItem: KurikulumCPTP = { ...item, id: uniqueId };
+        currentList.push(nextItem);
+        toSync.push(nextItem);
+        existingIds.add(uniqueId);
+        existingSignatures.add(sig);
+        added += 1;
+        return;
+      }
+
+      // mode === 'upsert': update matched existing item, append new items, keep unmatched existing data intact
+      const idx = currentList.findIndex(
+        (c) =>
+          c.id === item.id ||
+          (c.mapel_kode.toUpperCase() === item.mapel_kode.toUpperCase() &&
+            (c.materi_pokok || '').trim().toLowerCase() !== '' &&
+            (c.materi_pokok || '').trim().toLowerCase() === (item.materi_pokok || '').trim().toLowerCase())
+      );
+      if (idx >= 0) {
+        const merged: KurikulumCPTP = { ...currentList[idx], ...item, id: currentList[idx].id };
+        currentList[idx] = merged;
+        toSync.push(merged);
+        existingSignatures.add(makeFingerprint(merged));
+        updatedCount += 1;
+      } else {
+        const safeMapel = (item.mapel_kode || 'UMUM').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const uniqueId =
+          item.id && !existingIds.has(item.id)
+            ? item.id
+            : `CPTP-IMP-${safeMapel || 'UMUM'}-${Date.now()}-${index}-${Math.random()
+                .toString(36)
+                .slice(2, 6)
+                .toUpperCase()}`;
+        const nextItem: KurikulumCPTP = { ...item, id: uniqueId };
+        currentList.push(nextItem);
+        toSync.push(nextItem);
+        existingIds.add(uniqueId);
+        existingSignatures.add(sig);
+        added += 1;
+      }
+    });
+
+    const afterTotal = currentList.length;
+    StorageService.saveCPTPList(currentList);
+    if (toSync.length > 0) {
+      await syncCPTPBatchToFirebase(toSync).catch(() => {});
+    }
+    onRefreshAllData();
+    const skippedPart = skipped > 0 ? `, ${skipped} duplikat dilewati` : '';
+    showSuccess(
+      `Bank CP/TP diperbarui: +${added} ditambah, ${updatedCount} diperbarui${skippedPart} (Total: ${beforeTotal} → ${afterTotal}).`
+    );
+    return { added, updated: updatedCount, skipped, beforeTotal, afterTotal };
+  };
+
+  const handleImportSekolah = (rows: Array<Record<string, unknown>>) => {
+    const first = rows[0] as unknown as ParsedSekolahImport | undefined;
+    if (!first) return;
+    const updated = StorageService.saveConfig({
+      sekolah: first.sekolah.trim(),
+      kepala_sekolah: cleanDuplicateGelar(first.kepala_sekolah.trim()),
+      nip_kepala_sekolah: formatNip(first.nip_kepala_sekolah),
+      tahun_ajaran: first.tahun_ajaran.trim(),
+      semester: first.semester,
+    });
+    setSekolahForm({
+      sekolah: updated.sekolah,
+      kepala_sekolah: cleanDuplicateGelar(updated.kepala_sekolah),
+      nip_kepala_sekolah: updated.nip_kepala_sekolah,
+      tahun_ajaran: updated.tahun_ajaran || '2026/2027',
+      semester: updated.semester || 'Ganjil',
+    });
+    onUpdateConfig(updated);
+    onRefreshAllData();
+    showSuccess('Identitas Sekolah & Kepala Sekolah berhasil diimpor dari template!');
   };
 
   return (
@@ -582,7 +946,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
             Input &amp; Perbarui Data Master
           </h2>
           <p className="text-xs sm:text-sm text-amber-100 mt-1.5 leading-relaxed">
-            Formulir resmi Administrator Kurikulum untuk menambah guru baru, mengedit data guru, menambah mata pelajaran, mengubah kelas, jadwal mengajar, dan data sekolah.
+            Formulir resmi Administrator Kurikulum untuk menambah atau memperbarui data guru, mata pelajaran, kelas, jadwal mengajar, Bank CP/TP, dan identitas sekolah secara manual maupun melalui impor template Excel/CSV.
           </p>
         </div>
       </div>
@@ -667,6 +1031,12 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       {/* ========================================================================= */}
       {activeSection === 'guru' && (
         <div className="space-y-6">
+          <MasterDataImportPanel
+            section="guru"
+            context={importContext}
+            onApplyImport={handleImportGuru}
+            onNotifyError={showError}
+          />
           {/* Form Input Guru */}
           <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -919,6 +1289,12 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       {/* ========================================================================= */}
       {activeSection === 'mapel' && (
         <div className="space-y-6">
+          <MasterDataImportPanel
+            section="mapel"
+            context={importContext}
+            onApplyImport={handleImportMapel}
+            onNotifyError={showError}
+          />
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
             <h3 className="text-base font-extrabold text-slate-900">
               {mapelEditKode ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran Baru'}
@@ -1028,6 +1404,12 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       {/* ========================================================================= */}
       {activeSection === 'kelas' && (
         <div className="space-y-6">
+          <MasterDataImportPanel
+            section="kelas"
+            context={importContext}
+            onApplyImport={handleImportKelas}
+            onNotifyError={showError}
+          />
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
             <h3 className="text-base font-extrabold text-slate-900">
               {kelasEditId ? 'Edit Kelas' : 'Tambah Kelas Baru'}
@@ -1148,6 +1530,12 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       {/* ========================================================================= */}
       {activeSection === 'jadwal' && (
         <div className="space-y-6">
+          <MasterDataImportPanel
+            section="jadwal"
+            context={importContext}
+            onApplyImport={handleImportJadwal}
+            onNotifyError={showError}
+          />
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
             <h3 className="text-base font-extrabold text-slate-900">
               {jadwalEditId ? 'Edit Jadwal Mengajar' : 'Tambah Jadwal Mengajar Baru'}
@@ -1334,6 +1722,14 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       {/* ========================================================================= */}
       {activeSection === 'cptp' && (
         <div className="space-y-6">
+          <MasterDataImportPanel
+            section="cptp"
+            context={importContext}
+            onApplyImport={handleImportCPTP}
+            onNotifyError={showError}
+            defaultMode="append"
+            autoApplyDefault
+          />
           {/* Form Input CP/TP & Materi */}
           <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1713,7 +2109,15 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       {/* 6. SECTION: IDENTITAS SEKOLAH & KEPALA SEKOLAH                            */}
       {/* ========================================================================= */}
       {activeSection === 'sekolah' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
+        <div className="space-y-6">
+          <MasterDataImportPanel
+            section="sekolah"
+            context={importContext}
+            onApplyImport={handleImportSekolah}
+            onNotifyError={showError}
+            singleRecord
+          />
+          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
               <Settings className="w-5 h-5" />
@@ -1814,6 +2218,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
               </button>
             </div>
           </form>
+        </div>
         </div>
       )}
     </div>

@@ -1209,10 +1209,25 @@ export async function syncCPTPBatchToFirebase(items: KurikulumCPTP[]): Promise<n
 
     if (sanitizedList.length === 0) continue;
 
+    // Enqueue before commit so realtime snapshots preserve newly added items and retry later if offline
+    const pendingQueue = getPendingCptpQueue();
+    for (const item of sanitizedList) {
+      pendingQueue[item.id] = item;
+    }
+    savePendingCptpQueue(pendingQueue);
+
     try {
       await batch.commit();
+      const currentQueue = getPendingCptpQueue();
+      let queueChanged = false;
       for (const item of sanitizedList) {
-        dequeuePendingCptpSync(item.id);
+        if (item.id in currentQueue) {
+          delete currentQueue[item.id];
+          queueChanged = true;
+        }
+      }
+      if (queueChanged) {
+        savePendingCptpQueue(currentQueue);
       }
       addKnownCloudCptpIds(sanitizedList.map((s) => s.id));
       synced += sanitizedList.length;
