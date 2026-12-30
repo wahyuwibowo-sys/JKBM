@@ -96,11 +96,13 @@ export default function App() {
       if (active) setConfig(updatedCfg);
     });
 
-    syncUsersFromFirebase(StorageService.getUsers(), (nextUsers) =>
-      StorageService.saveUsers(nextUsers)
-    ).then((updatedUsers) => {
-      if (active) setUsers(updatedUsers);
-    });
+    if (!StorageService.isGuruCleared() || StorageService.getGuruList().length > 0) {
+      syncUsersFromFirebase(StorageService.getUsers(), (nextUsers) =>
+        StorageService.saveUsers(nextUsers)
+      ).then((updatedUsers) => {
+        if (active) setUsers(updatedUsers);
+      });
+    }
 
     StorageService.migrateLegacyPlaintextPasswords().catch(() => {});
     flushPendingJurnalSyncs().catch(() => {});

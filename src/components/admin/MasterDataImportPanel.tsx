@@ -23,6 +23,7 @@ import {
 export interface ImportApplySummary {
   added: number;
   updated?: number;
+  unchanged?: number;
   skipped?: number;
   beforeTotal?: number;
   afterTotal?: number;
@@ -107,6 +108,7 @@ export const MasterDataImportPanel: React.FC<MasterDataImportPanelProps> = ({
             errors: result.errors,
             added: summary?.added ?? result.validRows.length,
             updated: summary?.updated ?? 0,
+            unchanged: summary?.unchanged ?? 0,
             skipped: summary?.skipped ?? 0,
             beforeTotal: summary?.beforeTotal,
             afterTotal: summary?.afterTotal,
@@ -247,6 +249,11 @@ export const MasterDataImportPanel: React.FC<MasterDataImportPanelProps> = ({
                   {lastReport.updated} Diperbarui
                 </span>
               )}
+              {(lastReport.unchanged ?? 0) > 0 && (
+                <span className="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 font-bold">
+                  {lastReport.unchanged} Sama (Tidak Diubah)
+                </span>
+              )}
               {(lastReport.skipped ?? 0) > 0 && (
                 <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold">
                   {lastReport.skipped} Duplikat Identik Dilewati
@@ -331,7 +338,7 @@ export const MasterDataImportPanel: React.FC<MasterDataImportPanelProps> = ({
                   onChange={() => setMode('upsert')}
                   className="accent-emerald-600"
                 />
-                <span>Gabung &amp; Perbarui Data Lama</span>
+                <span>Gabung &amp; Perbarui (Hanya Data yang Berbeda)</span>
               </label>
             </div>
           )}

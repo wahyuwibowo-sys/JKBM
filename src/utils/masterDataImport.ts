@@ -26,6 +26,7 @@ export interface ParsedGuruImport {
   mapel_diampu: string[];
   jurusan: string[];
   password?: string;
+  _providedFields?: string[];
 }
 
 export interface ParsedSekolahImport {
@@ -558,6 +559,16 @@ export async function parseUploadedMasterFile(
           continue;
         }
 
+        const _providedFields: string[] = ['nama'];
+        if (kodeRaw) _providedFields.push('kode_guru');
+        if (gelar) _providedFields.push('gelar');
+        if (nipRaw) _providedFields.push('nip');
+        if (emailRaw) _providedFields.push('email');
+        if (roleRaw) _providedFields.push('role');
+        if (mapelRaw) _providedFields.push('mapel_diampu');
+        if (jurusanRaw) _providedFields.push('jurusan');
+        if (passwordRaw) _providedFields.push('password');
+
         const parsed: ParsedGuruImport = {
           kode_guru,
           nama,
@@ -568,6 +579,7 @@ export async function parseUploadedMasterFile(
           mapel_diampu,
           jurusan,
           ...(passwordRaw ? { password: passwordRaw } : {}),
+          _providedFields,
         };
         validRows.push(parsed as unknown as Record<string, unknown>);
       } else if (section === 'mapel') {
@@ -587,12 +599,19 @@ export async function parseUploadedMasterFile(
         const faseRaw = pickValue(data, ['fase', 'phase']);
         const fase = normalizeFase(faseRaw, 'E/F');
 
-        const parsed: MapelItem = {
+        const _providedFields: string[] = ['kode', 'nama'];
+        if (kelompokRaw) _providedFields.push('kelompok');
+        const jurusanRawMapel = pickValue(data, ['jurusan', 'kompetensi']);
+        if (jurusanRawMapel) _providedFields.push('jurusan');
+        if (faseRaw) _providedFields.push('fase');
+
+        const parsed: MapelItem & { _providedFields?: string[] } = {
           kode: clampStr(kodeRaw.toUpperCase(), 32),
           nama: clampStr(namaRaw, 180),
           kelompok,
           jurusan,
           fase,
+          _providedFields,
         };
         validRows.push(parsed as unknown as Record<string, unknown>);
       } else if (section === 'kelas') {
@@ -622,7 +641,20 @@ export async function parseUploadedMasterFile(
         const jumlahNum = Number(jumlahRaw.replace(/[^0-9]/g, ''));
         const jumlah_siswa = jumlahNum > 0 ? jumlahNum : 36;
 
-        const parsed: KelasItem = { id, nama, jurusan, tingkat, jumlah_siswa };
+        const _providedFields: string[] = ['nama'];
+        if (idRaw) _providedFields.push('id');
+        if (jurusanRaw) _providedFields.push('jurusan');
+        if (tingkatRaw) _providedFields.push('tingkat');
+        if (jumlahRaw) _providedFields.push('jumlah_siswa');
+
+        const parsed: KelasItem & { _providedFields?: string[] } = {
+          id,
+          nama,
+          jurusan,
+          tingkat,
+          jumlah_siswa,
+          _providedFields,
+        };
         validRows.push(parsed as unknown as Record<string, unknown>);
       } else if (section === 'jadwal') {
         const hariRaw = pickValue(data, ['hari', 'day']);
@@ -685,7 +717,21 @@ export async function parseUploadedMasterFile(
         const materi_pokok =
           pickValue(data, ['materi_pokok', 'materi', 'topik']) || matchingCptp?.materi_pokok || '';
 
-        const parsed: JadwalMengajar = {
+        const cpRaw = pickValue(data, ['cp', 'capaian_pembelajaran']);
+        const tpRaw = pickValue(data, ['tp', 'tujuan_pembelajaran']);
+        const materiRaw = pickValue(data, ['materi_pokok', 'materi', 'topik']);
+        const _providedFields: string[] = ['hari', 'jam_ke', 'kelas'];
+        if (idRaw) _providedFields.push('id');
+        if (guruNipRaw) _providedFields.push('guru_nip');
+        if (guruNamaRaw || matchedGuru) _providedFields.push('guru_nama');
+        if (mapelKodeRaw || matchedMapel) _providedFields.push('mapel_kode');
+        if (mapelNamaRaw || matchedMapel) _providedFields.push('mapel_nama');
+        if (materiRaw) _providedFields.push('materi_pokok');
+        if (cpRaw) _providedFields.push('cp');
+        if (tpRaw) _providedFields.push('tp');
+        if (atpRaw) _providedFields.push('atp');
+
+        const parsed: JadwalMengajar & { _providedFields?: string[] } = {
           id,
           guru_nip: matchedGuru ? StorageService.cleanNip(matchedGuru.nip) : cleanInputNip || '-',
           guru_nama: matchedGuru?.nama || cleanDuplicateGelar(guruNamaRaw) || 'Guru Pengampu',
@@ -698,6 +744,7 @@ export async function parseUploadedMasterFile(
           cp,
           tp,
           atp,
+          _providedFields,
         };
         validRows.push(parsed as unknown as Record<string, unknown>);
       } else if (section === 'cptp') {

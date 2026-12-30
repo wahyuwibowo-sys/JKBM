@@ -1271,6 +1271,65 @@ export async function deleteCPTPFromFirebase(cptpId: string): Promise<boolean> {
   }
 }
 
+export async function deleteCPTPBatchFromFirebase(cptpIds: string[]): Promise<number> {
+  const uniqueIds = Array.from(
+    new Set(
+      (cptpIds || [])
+        .map((id) => clampString(id, 128).replace(/[^a-zA-Z0-9_\-]/g, '-'))
+        .filter(Boolean)
+    )
+  );
+  // Always clear pending queue & known cloud cache for these IDs immediately
+  if (uniqueIds.length > 0) {
+    const queue = getPendingCptpQueue();
+    let queueChanged = false;
+    const known = getKnownCloudCptpIds();
+    let knownChanged = false;
+    for (const id of uniqueIds) {
+      if (id in queue) {
+        delete queue[id];
+        queueChanged = true;
+      }
+      if (known.delete(id)) {
+        knownChanged = true;
+      }
+    }
+    if (queueChanged) savePendingCptpQueue(queue);
+    if (knownChanged) {
+      try {
+        localStorage.setItem(KNOWN_CLOUD_CPTP_KEY, JSON.stringify(Array.from(known)));
+      } catch {}
+    }
+  }
+
+  if (uniqueIds.length === 0) return 0;
+
+  let deleted = 0;
+  const CHUNK_SIZE = 300;
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const cleanId of chunk) {
+      batch.delete(doc(db, 'cptp', cleanId));
+    }
+    try {
+      await batch.commit();
+      deleted += chunk.length;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+        try {
+          handleFirestoreError(error, OperationType.DELETE, 'cptp');
+        } catch {
+          break;
+        }
+      }
+      break;
+    }
+  }
+  return deleted;
+}
+
 export async function flushPendingCptpSyncs(): Promise<number> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
   const queue = getPendingCptpQueue();

@@ -15,6 +15,7 @@ import {
   syncCPTPToFirebase,
   syncCPTPBatchToFirebase,
   deleteCPTPFromFirebase,
+  deleteCPTPBatchFromFirebase,
   addDeletedSeedCptpIds,
   SEED_CPTP_IDS,
 } from '../../services/firebaseService';
@@ -45,6 +46,7 @@ import {
   Search,
   X,
   AlertCircle,
+  AlertTriangle,
   Shield,
   KeyRound,
 } from 'lucide-react';
@@ -75,6 +77,7 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
   onRefreshAllData,
 }) => {
   const [activeSection, setActiveSection] = useState<InputSection>('guru');
+  const [clearConfirmTarget, setClearConfirmTarget] = useState<'guru' | 'mapel' | 'kelas' | 'jadwal' | 'cptp' | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
 
@@ -613,49 +616,233 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
     config,
   };
 
-  const handleImportGuru = async (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
+  // Helpers untuk membandingkan perubahan field saat impor template (poin 1-4)
+  const strEq = (a?: string, b?: string) => (a || '').trim() === (b || '').trim();
+  const listEq = (a?: string[], b?: string[], upper = false) => {
+    const norm = (arr?: string[]) =>
+      Array.from(
+        new Set(
+          (arr || [])
+            .map((v) => (upper ? v.trim().toUpperCase() : v.trim().toLowerCase()))
+            .filter(Boolean)
+        )
+      ).sort();
+    const na = norm(a);
+    const nb = norm(b);
+    return na.length === nb.length && na.every((val, idx) => val === nb[idx]);
+  };
+
+  const handleConfirmClearAll = () => {
+    if (!clearConfirmTarget) return;
+    if (clearConfirmTarget === 'guru') {
+      const count = StorageService.getGuruList().length;
+      StorageService.clearGuruList();
+      resetGuruForm();
+      setGuruForm((prev) => ({ ...prev, kode_guru: 1 }));
+      onRefreshAllData();
+      showSuccess(`${count} data guru berhasil dibersihkan. Akun Admin & Kepsek tetap aman.`);
+    } else if (clearConfirmTarget === 'mapel') {
+      const count = StorageService.getMapelList().length;
+      StorageService.clearMapelList();
+      setMapelEditKode(null);
+      setMapelForm({ kode: '', nama: '', kelompok: 'Kejuruan' });
+      onRefreshAllData();
+      showSuccess(`${count} data mata pelajaran berhasil dibersihkan.`);
+    } else if (clearConfirmTarget === 'kelas') {
+      const count = StorageService.getKelasList().length;
+      StorageService.clearKelasList();
+      setKelasEditId(null);
+      setKelasForm({ id: '', nama: '', jurusan: 'TKJ', tingkat: 'X', jumlah_siswa: 36 });
+      onRefreshAllData();
+      showSuccess(`${count} data kelas berhasil dibersihkan.`);
+    } else if (clearConfirmTarget === 'jadwal') {
+      const count = StorageService.getJadwalList().length;
+      StorageService.clearJadwalList();
+      setJadwalEditId(null);
+      onRefreshAllData();
+      showSuccess(`${count} jadwal mengajar berhasil dibersihkan.`);
+    } else if (clearConfirmTarget === 'cptp') {
+      const currentList = StorageService.getCPTPList();
+      const count = currentList.length;
+      const allIdsToDelete = Array.from(
+        new Set([...currentList.map((c) => c.id), ...Array.from(SEED_CPTP_IDS)])
+      );
+      const deletedSeeds = addDeletedSeedCptpIds(Array.from(SEED_CPTP_IDS));
+      const updatedCfg = StorageService.saveConfig({ deleted_cptp_ids: deletedSeeds });
+      StorageService.saveCPTPList([]);
+      deleteCPTPBatchFromFirebase(allIdsToDelete).catch(() => {});
+      resetCptpForm();
+      onUpdateConfig(updatedCfg);
+      onRefreshAllData();
+      showSuccess(`${count} data Bank CP, TP & Materi berhasil dibersihkan.`);
+    }
+    setClearConfirmTarget(null);
+  };
+
+  const handleImportGuru = async (
+    rows: Array<Record<string, unknown>>,
+    mode: ImportMode
+  ): Promise<ImportApplySummary> => {
     const items = rows as unknown as ParsedGuruImport[];
     const currentTeachers = [...StorageService.getGuruList()];
     const currentUsers = [...StorageService.getUsers()];
+    const beforeTotal = currentTeachers.length;
     const usersToSync: User[] = [];
     const passwordsToUpdate: Array<{ userId: string; password: string }> = [];
     let added = 0;
     let updatedCount = 0;
+    let unchanged = 0;
+    let skipped = 0;
 
     for (const item of items) {
+      const provided = new Set(item._providedFields || ['kode_guru', 'nama', 'gelar', 'nip', 'email', 'role', 'mapel_diampu', 'jurusan']);
       const nipClean = StorageService.cleanNip(item.nip);
+      const cleanedNama = cleanDuplicateGelar(item.nama);
+
+      const existingGuruIdx = currentTeachers.findIndex(
+        (t) =>
+          (provided.has('kode_guru') && t.kode_guru === item.kode_guru) ||
+          (provided.has('nip') && nipClean !== '-' && StorageService.cleanNip(t.nip) === nipClean) ||
+          (!provided.has('kode_guru') &&
+            (!provided.has('nip') || nipClean === '-') &&
+            cleanDuplicateGelar(t.nama).toLowerCase() === cleanedNama.toLowerCase())
+      );
+
+      if (existingGuruIdx >= 0) {
+        if (mode === 'append') {
+          skipped += 1;
+          continue;
+        }
+
+        const existingGuru = currentTeachers[existingGuruIdx];
+        const nextGuru: Guru = { ...existingGuru };
+        let guruChanged = false;
+
+        if (provided.has('kode_guru') && Number(existingGuru.kode_guru) !== Number(item.kode_guru)) {
+          nextGuru.kode_guru = item.kode_guru;
+          guruChanged = true;
+        }
+        if (provided.has('nama') && !strEq(existingGuru.nama, cleanedNama)) {
+          nextGuru.nama = cleanedNama;
+          guruChanged = true;
+        }
+        if (provided.has('gelar') && !strEq(existingGuru.gelar, item.gelar)) {
+          nextGuru.gelar = item.gelar.trim();
+          guruChanged = true;
+        }
+        if (provided.has('nip') && !strEq(StorageService.cleanNip(existingGuru.nip), nipClean)) {
+          nextGuru.nip = nipClean;
+          guruChanged = true;
+        }
+        if (provided.has('email') && !strEq(existingGuru.email, item.email)) {
+          nextGuru.email = item.email.trim();
+          guruChanged = true;
+        }
+        if (provided.has('mapel_diampu') && !listEq(existingGuru.mapel_diampu, item.mapel_diampu, true)) {
+          nextGuru.mapel_diampu = item.mapel_diampu;
+          guruChanged = true;
+        }
+        if (provided.has('jurusan') && !listEq(existingGuru.jurusan, item.jurusan, false)) {
+          nextGuru.jurusan = item.jurusan;
+          guruChanged = true;
+        }
+
+        const existingGuruNipClean = StorageService.cleanNip(existingGuru.nip);
+        const existingUserIdx = currentUsers.findIndex(
+          (u) =>
+            (u.kode_guru != null && u.kode_guru === existingGuru.kode_guru) ||
+            (existingGuruNipClean !== '-' && StorageService.cleanNip(u.nip) === existingGuruNipClean) ||
+            (provided.has('nip') && nipClean !== '-' && StorageService.cleanNip(u.nip) === nipClean)
+        );
+
+        let userChanged = false;
+        let nextUser: User;
+        if (existingUserIdx >= 0) {
+          const existingUser = currentUsers[existingUserIdx];
+          nextUser = { ...existingUser };
+          if (nextUser.kode_guru !== nextGuru.kode_guru) {
+            nextUser.kode_guru = nextGuru.kode_guru;
+            userChanged = true;
+          }
+          if (!strEq(nextUser.nama, nextGuru.nama)) {
+            nextUser.nama = nextGuru.nama;
+            userChanged = true;
+          }
+          if (provided.has('gelar') && !strEq(nextUser.gelar, nextGuru.gelar)) {
+            nextUser.gelar = nextGuru.gelar;
+            userChanged = true;
+          }
+          if (!strEq(StorageService.cleanNip(nextUser.nip), StorageService.cleanNip(nextGuru.nip))) {
+            nextUser.nip = StorageService.cleanNip(nextGuru.nip);
+            userChanged = true;
+          }
+          if (provided.has('email') && !strEq(nextUser.email, nextGuru.email)) {
+            nextUser.email = nextGuru.email;
+            userChanged = true;
+          }
+          if (provided.has('role') && nextUser.role !== item.role) {
+            nextUser.role = item.role;
+            userChanged = true;
+          }
+          if (provided.has('mapel_diampu') && !listEq(nextUser.mapel_diampu, nextGuru.mapel_diampu, true)) {
+            nextUser.mapel_diampu = nextGuru.mapel_diampu;
+            userChanged = true;
+          }
+          if (provided.has('jurusan') && !listEq(nextUser.jurusan, nextGuru.jurusan, false)) {
+            nextUser.jurusan = nextGuru.jurusan;
+            userChanged = true;
+          }
+        } else {
+          const usernameClean = nextGuru.nama.toLowerCase().replace(/[^a-z0-9]/g, '.').replace(/\.+/g, '.');
+          nextUser = {
+            id: `USR-GURU-${String(nextGuru.kode_guru).padStart(2, '0')}`,
+            username: usernameClean,
+            nama: nextGuru.nama,
+            nip: StorageService.cleanNip(nextGuru.nip),
+            role: item.role,
+            kode_guru: nextGuru.kode_guru,
+            gelar: nextGuru.gelar,
+            email: nextGuru.email,
+            mapel_diampu: nextGuru.mapel_diampu || [],
+            jurusan: nextGuru.jurusan || ['Semua'],
+          };
+          userChanged = true;
+        }
+
+        const hasPasswordUpdate = Boolean(item.password && item.password.length >= 6);
+
+        if (!guruChanged && !userChanged && !hasPasswordUpdate) {
+          unchanged += 1;
+          continue;
+        }
+
+        if (guruChanged) {
+          currentTeachers[existingGuruIdx] = nextGuru;
+        }
+        if (userChanged) {
+          if (existingUserIdx >= 0) currentUsers[existingUserIdx] = nextUser;
+          else currentUsers.push(nextUser);
+          usersToSync.push(nextUser);
+        }
+        if (hasPasswordUpdate && item.password) {
+          passwordsToUpdate.push({ userId: nextUser.id, password: item.password });
+        }
+        updatedCount += 1;
+        continue;
+      }
+
+      // Data Guru Baru
       const guruData: Guru = {
         kode_guru: item.kode_guru,
-        nama: cleanDuplicateGelar(item.nama),
+        nama: cleanedNama,
         nip: nipClean,
         email: item.email,
         gelar: item.gelar,
         mapel_diampu: item.mapel_diampu,
         jurusan: item.jurusan,
       };
-
-      const existingGuruIdx = currentTeachers.findIndex(
-        (t) =>
-          t.kode_guru === guruData.kode_guru ||
-          (nipClean !== '-' && StorageService.cleanNip(t.nip) === nipClean)
-      );
-
-      if (existingGuruIdx >= 0 && mode === 'upsert') {
-        currentTeachers[existingGuruIdx] = {
-          ...currentTeachers[existingGuruIdx],
-          ...guruData,
-          mapel_diampu:
-            guruData.mapel_diampu.length > 0
-              ? guruData.mapel_diampu
-              : currentTeachers[existingGuruIdx].mapel_diampu,
-        };
-        updatedCount += 1;
-      } else if (existingGuruIdx >= 0 && mode === 'append') {
-        continue;
-      } else {
-        currentTeachers.push(guruData);
-        added += 1;
-      }
+      currentTeachers.push(guruData);
+      added += 1;
 
       const usernameClean = guruData.nama.toLowerCase().replace(/[^a-z0-9]/g, '.').replace(/\.+/g, '.');
       const existingUserIdx = currentUsers.findIndex(
@@ -685,11 +872,8 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
         jurusan: guruData.jurusan,
       };
 
-      if (existingUserIdx >= 0) {
-        currentUsers[existingUserIdx] = userData;
-      } else {
-        currentUsers.push(userData);
-      }
+      if (existingUserIdx >= 0) currentUsers[existingUserIdx] = userData;
+      else currentUsers.push(userData);
       usersToSync.push(userData);
 
       if (item.password && item.password.length >= 6) {
@@ -697,10 +881,13 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       }
     }
 
-    StorageService.saveGuruList(currentTeachers);
-    StorageService.saveUsers(currentUsers);
+    const afterTotal = currentTeachers.length;
+    if (added > 0 || updatedCount > 0) {
+      StorageService.saveGuruList(currentTeachers);
+      StorageService.saveUsers(currentUsers);
+    }
 
-    // Sync users to Firestore in small chunks to avoid overloading requests
+    // Sync only new/changed users to Firestore in small chunks
     for (let i = 0; i < usersToSync.length; i += 5) {
       await Promise.allSettled(usersToSync.slice(i, i + 5).map((u) => syncUserToFirebase(u)));
     }
@@ -712,91 +899,272 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
       currentTeachers.length > 0 ? Math.max(...currentTeachers.map((t) => Number(t.kode_guru) || 0)) + 1 : 1;
     setGuruForm((prev) => ({ ...prev, kode_guru: maxCode }));
     onRefreshAllData();
-    showSuccess(`Impor Guru selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+    const unchangedPart = unchanged > 0 ? `, ${unchanged} sama tidak diubah` : '';
+    const skippedPart = skipped > 0 ? `, ${skipped} dilewati` : '';
+    showSuccess(
+      `Impor Guru selesai: +${added} baru, ${updatedCount} diperbarui${unchangedPart}${skippedPart} (Total: ${beforeTotal} → ${afterTotal}).`
+    );
+    return { added, updated: updatedCount, unchanged, skipped, beforeTotal, afterTotal };
   };
 
-  const handleImportMapel = (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
-    const items = rows as unknown as MapelItem[];
+  const handleImportMapel = (
+    rows: Array<Record<string, unknown>>,
+    mode: ImportMode
+  ): ImportApplySummary => {
+    const items = rows as unknown as Array<MapelItem & { _providedFields?: string[] }>;
     const currentMapel = [...StorageService.getMapelList()];
+    const beforeTotal = currentMapel.length;
     let added = 0;
     let updatedCount = 0;
+    let unchanged = 0;
+    let skipped = 0;
 
     for (const item of items) {
+      const provided = new Set(item._providedFields || ['kode', 'nama', 'kelompok', 'jurusan', 'fase']);
       const kodeUpper = item.kode.trim().toUpperCase();
       const idx = currentMapel.findIndex((m) => m.kode.toUpperCase() === kodeUpper);
-      const nextItem: MapelItem = { ...item, kode: kodeUpper };
+
       if (idx >= 0) {
-        if (mode === 'upsert') {
-          currentMapel[idx] = { ...currentMapel[idx], ...nextItem };
+        if (mode === 'append') {
+          skipped += 1;
+          continue;
+        }
+        const existing = currentMapel[idx];
+        const next: MapelItem = { ...existing };
+        let changed = false;
+
+        if (provided.has('nama') && !strEq(existing.nama, item.nama)) {
+          next.nama = item.nama.trim();
+          changed = true;
+        }
+        if (provided.has('kelompok') && !strEq(existing.kelompok, item.kelompok)) {
+          next.kelompok = item.kelompok;
+          changed = true;
+        }
+        if (provided.has('jurusan') && !strEq(existing.jurusan, item.jurusan)) {
+          next.jurusan = item.jurusan;
+          changed = true;
+        }
+        if (provided.has('fase') && !strEq(existing.fase, item.fase)) {
+          next.fase = item.fase;
+          changed = true;
+        }
+
+        if (changed) {
+          currentMapel[idx] = next;
           updatedCount += 1;
+        } else {
+          unchanged += 1;
         }
       } else {
-        currentMapel.push(nextItem);
+        const { _providedFields: _ignored, ...cleanItem } = item;
+        currentMapel.push({ ...cleanItem, kode: kodeUpper });
         added += 1;
       }
     }
 
-    StorageService.saveMapelList(currentMapel);
+    const afterTotal = currentMapel.length;
+    if (added > 0 || updatedCount > 0) {
+      StorageService.saveMapelList(currentMapel);
+    }
     onRefreshAllData();
-    showSuccess(`Impor Mata Pelajaran selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+    const unchangedPart = unchanged > 0 ? `, ${unchanged} sama tidak diubah` : '';
+    const skippedPart = skipped > 0 ? `, ${skipped} dilewati` : '';
+    showSuccess(
+      `Impor Mata Pelajaran selesai: +${added} baru, ${updatedCount} diperbarui${unchangedPart}${skippedPart} (Total: ${beforeTotal} → ${afterTotal}).`
+    );
+    return { added, updated: updatedCount, unchanged, skipped, beforeTotal, afterTotal };
   };
 
-  const handleImportKelas = (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
-    const items = rows as unknown as KelasItem[];
+  const handleImportKelas = (
+    rows: Array<Record<string, unknown>>,
+    mode: ImportMode
+  ): ImportApplySummary => {
+    const items = rows as unknown as Array<KelasItem & { _providedFields?: string[] }>;
     const currentKelas = [...StorageService.getKelasList()];
+    const beforeTotal = currentKelas.length;
     let added = 0;
     let updatedCount = 0;
+    let unchanged = 0;
+    let skipped = 0;
 
     for (const item of items) {
+      const provided = new Set(item._providedFields || ['id', 'nama', 'jurusan', 'tingkat', 'jumlah_siswa']);
       const namaUpper = item.nama.trim().toUpperCase();
       const idx = currentKelas.findIndex(
-        (k) => k.id === item.id || k.nama.trim().toUpperCase() === namaUpper
+        (k) =>
+          (provided.has('id') && k.id === item.id) ||
+          k.nama.trim().toUpperCase() === namaUpper
       );
+
       if (idx >= 0) {
-        if (mode === 'upsert') {
-          currentKelas[idx] = { ...currentKelas[idx], ...item, id: currentKelas[idx].id, nama: namaUpper };
+        if (mode === 'append') {
+          skipped += 1;
+          continue;
+        }
+        const existing = currentKelas[idx];
+        const next: KelasItem = { ...existing };
+        let changed = false;
+
+        if (provided.has('nama') && !strEq(existing.nama.toUpperCase(), namaUpper)) {
+          next.nama = namaUpper;
+          changed = true;
+        }
+        if (provided.has('jurusan') && !strEq(existing.jurusan, item.jurusan)) {
+          next.jurusan = item.jurusan;
+          changed = true;
+        }
+        if (provided.has('tingkat') && !strEq(existing.tingkat, item.tingkat)) {
+          next.tingkat = item.tingkat;
+          changed = true;
+        }
+        if (provided.has('jumlah_siswa') && Number(existing.jumlah_siswa) !== Number(item.jumlah_siswa)) {
+          next.jumlah_siswa = Number(item.jumlah_siswa);
+          changed = true;
+        }
+
+        if (changed) {
+          currentKelas[idx] = next;
           updatedCount += 1;
+        } else {
+          unchanged += 1;
         }
       } else {
-        currentKelas.push({ ...item, nama: namaUpper });
+        const { _providedFields: _ignored, ...cleanItem } = item;
+        currentKelas.push({ ...cleanItem, nama: namaUpper });
         added += 1;
       }
     }
 
-    StorageService.saveKelasList(currentKelas);
+    const afterTotal = currentKelas.length;
+    if (added > 0 || updatedCount > 0) {
+      StorageService.saveKelasList(currentKelas);
+    }
     onRefreshAllData();
-    showSuccess(`Impor Kelas selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+    const unchangedPart = unchanged > 0 ? `, ${unchanged} sama tidak diubah` : '';
+    const skippedPart = skipped > 0 ? `, ${skipped} dilewati` : '';
+    showSuccess(
+      `Impor Kelas selesai: +${added} baru, ${updatedCount} diperbarui${unchangedPart}${skippedPart} (Total: ${beforeTotal} → ${afterTotal}).`
+    );
+    return { added, updated: updatedCount, unchanged, skipped, beforeTotal, afterTotal };
   };
 
-  const handleImportJadwal = (rows: Array<Record<string, unknown>>, mode: ImportMode) => {
-    const items = rows as unknown as JadwalMengajar[];
+  const handleImportJadwal = (
+    rows: Array<Record<string, unknown>>,
+    mode: ImportMode
+  ): ImportApplySummary => {
+    const items = rows as unknown as Array<JadwalMengajar & { _providedFields?: string[] }>;
     const currentJadwal = [...StorageService.getJadwalList()];
+    const beforeTotal = currentJadwal.length;
     let added = 0;
     let updatedCount = 0;
+    let unchanged = 0;
+    let skipped = 0;
 
     for (const item of items) {
+      const provided = new Set(
+        item._providedFields || [
+          'id',
+          'guru_nip',
+          'guru_nama',
+          'hari',
+          'jam_ke',
+          'kelas',
+          'mapel_kode',
+          'mapel_nama',
+          'materi_pokok',
+          'cp',
+          'tp',
+          'atp',
+        ]
+      );
       const idx = currentJadwal.findIndex(
         (j) =>
-          j.id === item.id ||
+          (provided.has('id') && j.id === item.id) ||
           (j.hari === item.hari &&
-            j.jam_ke.toLowerCase() === item.jam_ke.toLowerCase() &&
-            j.kelas.toUpperCase() === item.kelas.toUpperCase() &&
-            j.mapel_kode.toUpperCase() === item.mapel_kode.toUpperCase())
+            j.jam_ke.trim().toLowerCase() === item.jam_ke.trim().toLowerCase() &&
+            j.kelas.trim().toUpperCase() === item.kelas.trim().toUpperCase() &&
+            j.mapel_kode.trim().toUpperCase() === item.mapel_kode.trim().toUpperCase())
       );
+
       if (idx >= 0) {
-        if (mode === 'upsert') {
-          currentJadwal[idx] = { ...currentJadwal[idx], ...item, id: currentJadwal[idx].id };
+        if (mode === 'append') {
+          skipped += 1;
+          continue;
+        }
+        const existing = currentJadwal[idx];
+        const next: JadwalMengajar = { ...existing };
+        let changed = false;
+
+        if (provided.has('guru_nip') && !strEq(StorageService.cleanNip(existing.guru_nip), StorageService.cleanNip(item.guru_nip))) {
+          next.guru_nip = StorageService.cleanNip(item.guru_nip);
+          changed = true;
+        }
+        if (provided.has('guru_nama') && !strEq(existing.guru_nama, item.guru_nama)) {
+          next.guru_nama = item.guru_nama;
+          changed = true;
+        }
+        if (provided.has('hari') && existing.hari !== item.hari) {
+          next.hari = item.hari;
+          changed = true;
+        }
+        if (provided.has('jam_ke') && !strEq(existing.jam_ke, item.jam_ke)) {
+          next.jam_ke = item.jam_ke;
+          changed = true;
+        }
+        if (provided.has('kelas') && !strEq(existing.kelas.toUpperCase(), item.kelas.toUpperCase())) {
+          next.kelas = item.kelas.toUpperCase();
+          changed = true;
+        }
+        if (provided.has('mapel_kode') && !strEq(existing.mapel_kode.toUpperCase(), item.mapel_kode.toUpperCase())) {
+          next.mapel_kode = item.mapel_kode.toUpperCase();
+          changed = true;
+        }
+        if (provided.has('mapel_nama') && !strEq(existing.mapel_nama, item.mapel_nama)) {
+          next.mapel_nama = item.mapel_nama;
+          changed = true;
+        }
+        if (provided.has('materi_pokok') && !strEq(existing.materi_pokok, item.materi_pokok)) {
+          next.materi_pokok = item.materi_pokok;
+          changed = true;
+        }
+        if (provided.has('cp') && !strEq(existing.cp, item.cp)) {
+          next.cp = item.cp;
+          changed = true;
+        }
+        if (provided.has('tp') && !strEq(existing.tp, item.tp)) {
+          next.tp = item.tp;
+          changed = true;
+        }
+        if (provided.has('atp') && !strEq(existing.atp, item.atp)) {
+          next.atp = item.atp;
+          changed = true;
+        }
+
+        if (changed) {
+          currentJadwal[idx] = next;
           updatedCount += 1;
+        } else {
+          unchanged += 1;
         }
       } else {
-        currentJadwal.push(item);
+        const { _providedFields: _ignored, ...cleanItem } = item;
+        currentJadwal.push(cleanItem);
         added += 1;
       }
     }
 
-    StorageService.saveJadwalList(currentJadwal);
+    const afterTotal = currentJadwal.length;
+    if (added > 0 || updatedCount > 0) {
+      StorageService.saveJadwalList(currentJadwal);
+    }
     onRefreshAllData();
-    showSuccess(`Impor Jadwal Mengajar selesai: ${added} ditambahkan, ${updatedCount} diperbarui.`);
+    const unchangedPart = unchanged > 0 ? `, ${unchanged} sama tidak diubah` : '';
+    const skippedPart = skipped > 0 ? `, ${skipped} dilewati` : '';
+    showSuccess(
+      `Impor Jadwal Mengajar selesai: +${added} baru, ${updatedCount} diperbarui${unchangedPart}${skippedPart} (Total: ${beforeTotal} → ${afterTotal}).`
+    );
+    return { added, updated: updatedCount, unchanged, skipped, beforeTotal, afterTotal };
   };
 
   const handleImportCPTP = async (
@@ -1222,9 +1590,21 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
 
           {/* Tabel Daftar Guru yang Ada */}
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h4 className="text-sm font-extrabold text-slate-900">
-              Daftar Dewan Guru &amp; Akun Terdaftar ({teachers.length} Guru)
-            </h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-extrabold text-slate-900">
+                Daftar Dewan Guru &amp; Akun Terdaftar ({teachers.length} Guru)
+              </h4>
+              <button
+                type="button"
+                disabled={teachers.length === 0}
+                onClick={() => setClearConfirmTarget('guru')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                title="Bersihkan semua data guru sekaligus"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Bersihkan Semua Data</span>
+              </button>
+            </div>
 
             <div className="overflow-x-auto border border-slate-200 rounded-2xl max-h-96 overflow-y-auto">
               <table className="w-full text-left text-xs">
@@ -1363,9 +1743,21 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
           </div>
 
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h4 className="text-sm font-extrabold text-slate-900">
-              Daftar Mata Pelajaran Terdaftar ({mapelList.length} Mapel)
-            </h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-extrabold text-slate-900">
+                Daftar Mata Pelajaran Terdaftar ({mapelList.length} Mapel)
+              </h4>
+              <button
+                type="button"
+                disabled={mapelList.length === 0}
+                onClick={() => setClearConfirmTarget('mapel')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                title="Bersihkan semua data mata pelajaran sekaligus"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Bersihkan Semua Data</span>
+              </button>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {mapelList.map((m) => (
                 <div key={m.kode} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between">
@@ -1491,9 +1883,21 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
           </div>
 
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h4 className="text-sm font-extrabold text-slate-900">
-              Daftar Kelas Terdaftar ({kelasList.length} Kelas)
-            </h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-extrabold text-slate-900">
+                Daftar Kelas Terdaftar ({kelasList.length} Kelas)
+              </h4>
+              <button
+                type="button"
+                disabled={kelasList.length === 0}
+                onClick={() => setClearConfirmTarget('kelas')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                title="Bersihkan semua data kelas sekaligus"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Bersihkan Semua Data</span>
+              </button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {kelasList.map((k) => (
                 <div key={k.id} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between">
@@ -1661,9 +2065,21 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
           </div>
 
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h4 className="text-sm font-extrabold text-slate-900">
-              Daftar Jadwal Mengajar Terdaftar ({jadwalList.length} Jadwal)
-            </h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-extrabold text-slate-900">
+                Daftar Jadwal Mengajar Terdaftar ({jadwalList.length} Jadwal)
+              </h4>
+              <button
+                type="button"
+                disabled={jadwalList.length === 0}
+                onClick={() => setClearConfirmTarget('jadwal')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                title="Bersihkan semua jadwal mengajar sekaligus"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Bersihkan Semua Data</span>
+              </button>
+            </div>
             <div className="overflow-x-auto border border-slate-200 rounded-2xl max-h-96 overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-100 text-slate-800 font-bold sticky top-0 uppercase text-[10px]">
@@ -1961,6 +2377,17 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
                   />
                   <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400 absolute left-2.5 sm:left-2 top-3 sm:top-2.5" />
                 </div>
+
+                <button
+                  type="button"
+                  disabled={cptpList.length === 0}
+                  onClick={() => setClearConfirmTarget('cptp')}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                  title="Bersihkan semua data Bank CP, TP & Materi sekaligus"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Bersihkan Semua Data</span>
+                </button>
               </div>
             </div>
 
@@ -2219,6 +2646,67 @@ export const AdminDataInputManager: React.FC<AdminDataInputManagerProps> = ({
             </div>
           </form>
         </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Bersihkan Semua Data (Poin 1-5) */}
+      {clearConfirmTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Bersihkan Semua Data{' '}
+                  {clearConfirmTarget === 'guru'
+                    ? 'Guru & Akun'
+                    : clearConfirmTarget === 'mapel'
+                    ? 'Mata Pelajaran'
+                    : clearConfirmTarget === 'kelas'
+                    ? 'Kelas'
+                    : clearConfirmTarget === 'jadwal'
+                    ? 'Jadwal Mengajar'
+                    : 'Bank CP, TP & Materi'}
+                  ?
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  {clearConfirmTarget === 'guru'
+                    ? `Seluruh ${teachers.length} data guru akan dihapus dari daftar sehingga Anda dapat mengimpor data baru yang bersih dari template. Akun Admin dan Kepala Sekolah tetap dipertahankan agar akses login tetap aman.`
+                    : clearConfirmTarget === 'mapel'
+                    ? `Seluruh ${mapelList.length} mata pelajaran akan dikosongkan. Anda dapat mengimpor ulang daftar mata pelajaran baru melalui template Excel/CSV.`
+                    : clearConfirmTarget === 'kelas'
+                    ? `Seluruh ${kelasList.length} data kelas akan dikosongkan. Anda dapat mengimpor ulang daftar kelas baru melalui template Excel/CSV.`
+                    : clearConfirmTarget === 'jadwal'
+                    ? `Seluruh ${jadwalList.length} jadwal mengajar akan dikosongkan. Anda dapat mengimpor ulang jadwal baru melalui template Excel/CSV.`
+                    : `Seluruh ${cptpList.length} data Bank CP, TP & Materi akan dihapus dari daftar dan disinkronkan ke cloud. Anda dapat menambahkan atau mengimpor data baru kembali melalui template Excel/CSV.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setClearConfirmTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmClearAll}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Bersihkan Semua</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

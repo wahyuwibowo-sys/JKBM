@@ -632,15 +632,41 @@ export class StorageService {
     };
   }
 
+  // Cleared-section flags so cleared Guru/Mapel lists stay empty or accept <60 / <15 imported records
+  private static readonly CLEARED_SECTIONS_KEY = 'ejurnal_cleared_sections_v1';
+
+  private static getClearedSections(): Record<string, boolean> {
+    try {
+      const raw = localStorage.getItem(StorageService.CLEARED_SECTIONS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private static setSectionCleared(section: 'guru' | 'mapel', cleared: boolean): void {
+    const current = StorageService.getClearedSections();
+    if (cleared) current[section] = true;
+    else delete current[section];
+    localStorage.setItem(StorageService.CLEARED_SECTIONS_KEY, JSON.stringify(current));
+  }
+
+  static isGuruCleared(): boolean {
+    return Boolean(StorageService.getClearedSections().guru);
+  }
+
   // Guru
   static getGuruList(): Guru[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.GURU);
+      const isCleared = Boolean(StorageService.getClearedSections().guru);
       let list = INITIAL_GURU;
       let modified = false;
       if (data) {
         const parsed: Guru[] = JSON.parse(data);
-        if (parsed.length >= 60) list = parsed;
+        if (Array.isArray(parsed) && (isCleared || parsed.length >= 60)) {
+          list = parsed;
+        }
       }
       const cleaned = list.map((g) => {
         const cleanVal = StorageService.cleanNip(g.nip);
@@ -661,6 +687,16 @@ export class StorageService {
     localStorage.setItem(STORAGE_KEYS.GURU, JSON.stringify(cleaned));
   }
 
+  static clearGuruList(): void {
+    StorageService.setSectionCleared('guru', true);
+    localStorage.setItem(STORAGE_KEYS.GURU, JSON.stringify([]));
+    // Keep core Admin & Kepsek accounts so login/supervision access cannot be locked out
+    const preservedUsers = StorageService.getUsers().filter(
+      (u) => u.role === 'admin' || u.role === 'kepsek'
+    );
+    StorageService.saveUsers(preservedUsers);
+  }
+
   // Kelas
   static getKelasList(): KelasItem[] {
     try {
@@ -675,13 +711,20 @@ export class StorageService {
     localStorage.setItem(STORAGE_KEYS.KELAS, JSON.stringify(kelas));
   }
 
+  static clearKelasList(): void {
+    localStorage.setItem(STORAGE_KEYS.KELAS, JSON.stringify([]));
+  }
+
   // Mapel
   static getMapelList(): MapelItem[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.MAPEL);
+      const isCleared = Boolean(StorageService.getClearedSections().mapel);
       if (data) {
         const parsed: MapelItem[] = JSON.parse(data);
-        if (parsed.length >= 15) return parsed;
+        if (Array.isArray(parsed) && (isCleared || parsed.length >= 15)) {
+          return parsed;
+        }
       }
       localStorage.setItem(STORAGE_KEYS.MAPEL, JSON.stringify(INITIAL_MAPEL));
       return INITIAL_MAPEL;
@@ -692,6 +735,11 @@ export class StorageService {
 
   static saveMapelList(mapel: MapelItem[]): void {
     localStorage.setItem(STORAGE_KEYS.MAPEL, JSON.stringify(mapel));
+  }
+
+  static clearMapelList(): void {
+    StorageService.setSectionCleared('mapel', true);
+    localStorage.setItem(STORAGE_KEYS.MAPEL, JSON.stringify([]));
   }
 
   // CP / TP / ATP
@@ -771,6 +819,10 @@ export class StorageService {
 
   static saveJadwalList(jadwal: JadwalMengajar[]): void {
     localStorage.setItem(STORAGE_KEYS.JADWAL, JSON.stringify(jadwal));
+  }
+
+  static clearJadwalList(): void {
+    localStorage.setItem(STORAGE_KEYS.JADWAL, JSON.stringify([]));
   }
 
   // Jurnal Pembelajaran
@@ -1393,6 +1445,7 @@ export class StorageService {
   }
 
   static resetToDefaults(): void {
+    localStorage.removeItem(StorageService.CLEARED_SECTIONS_KEY);
     localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(INITIAL_CONFIG));
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(INITIAL_USERS));
     localStorage.removeItem(STORAGE_KEYS.CREDENTIALS);
